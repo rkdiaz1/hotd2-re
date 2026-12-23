@@ -1,5 +1,6 @@
 // Port-only, authored HOTD4 chapter-one adaptation. HOTD2 supplies the materials,
 // character skeletons, motions, sounds and HUD font; none of its event scripts run here.
+#include <cstring>
 #include "game/world_prototype.h"
 #include "game/world_modes.h"
 #include "game/world_menu_pointer.h"

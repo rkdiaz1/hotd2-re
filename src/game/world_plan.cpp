@@ -2,6 +2,7 @@
 // list and a side-effect-free preview of a shot, the same selection as the hit task 0x004044A0 -> 0x00404570
 // (World::Impl::TaskHit). Not used by the simulation itself.
 
+#include <cstring>
 #include <functional>
 
 #include "game/shooting.h"

@@ -23,6 +23,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 using SOCKET = int;
+#define INVALID_SOCKET (-1)
+#define closesocket close
 #endif
 
 namespace port::net {

@@ -470,7 +470,7 @@ void Frame(Task& task) {
                 if(e->behaviour==14) {
                     const int ticks=e->counter1330;
                     if(ticks==179||ticks==119||ticks==59)w.TypingSound(0x000A00A9);
-                    if(ticks>0){sprite=0xB8E+(ticks-1)/60;alpha=float((ticks-1)%60)/60;}
+                    if(ticks>0){sprite=0xB8E +(ticks-1)/60;alpha=float((ticks-1)%60)/60;}
                     else d.goTicks=60;
                 } else {
                     if(d.goTicks>0){sprite=0xBD0;alpha=float(--d.goTicks)/60;}

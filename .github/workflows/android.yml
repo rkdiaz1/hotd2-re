@@ -1,0 +1,38 @@
+name: Android APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - name: SDL3 source
+        run: |
+          curl -fsSLo sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
+          echo "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3  sdl.tar.gz" | sha256sum -c
+          tar xzf sdl.tar.gz -C "$RUNNER_TEMP"
+          echo "SDL3_DIR=$RUNNER_TEMP/SDL3-3.4.18" >> "$GITHUB_ENV"
+      - name: Shaders (HLSL to SPIR-V)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo microsoft/DirectXShaderCompiler --pattern 'linux_dxc_*.x86_x64.tar.gz' --output dxc.tar.gz
+          mkdir "$RUNNER_TEMP/dxc" "$RUNNER_TEMP/shaders"
+          tar xzf dxc.tar.gz -C "$RUNNER_TEMP/dxc"
+          g++ -std=c++20 -I src -I src/port -I "$SDL3_DIR/include" tools/export_shaders.cpp -o "$RUNNER_TEMP/export_shaders"
+          "$RUNNER_TEMP/export_shaders" "$RUNNER_TEMP/shaders"
+          python3 tools/build_spirv.py "$RUNNER_TEMP/shaders" "$RUNNER_TEMP/dxc/bin/dxc" android/generated/spirv_blobs.h
+      - name: NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.31.1" "platforms;android-35" >/dev/null
+      - name: Build APK
+        run: gradle -p android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hotd2re-android
+          path: android/app/build/outputs/apk/debug/app-debug.apk

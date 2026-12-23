@@ -29,6 +29,13 @@
 #pragma comment(lib, "d3dcompiler.lib")
 #endif
 
+#ifndef _WIN32
+namespace { struct D3D_SHADER_MACRO { const char* Name; const char* Definition; }; }
+#ifdef HOTD2_SPIRV
+#include "spirv_blobs.h"
+#endif
+#endif
+
 namespace port {
 
 namespace {
@@ -308,6 +315,8 @@ bool SdlGpuDevice::Init(const GpuDeviceDesc& desc, std::string* error) {
     graphics_.syncInterval = sync_;
 #ifdef _WIN32
     const SDL_GPUShaderFormat formats = SDL_GPU_SHADERFORMAT_DXBC;
+#elif defined(HOTD2_SPIRV)
+    const SDL_GPUShaderFormat formats = SDL_GPU_SHADERFORMAT_SPIRV;
 #else
     const SDL_GPUShaderFormat formats = 0;
 #endif
@@ -357,6 +366,9 @@ bool SdlGpuDevice::Init(const GpuDeviceDesc& desc, std::string* error) {
     capabilities_.cmaa2=SDL_GPUTextureSupportsFormat(dev_,SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,SDL_GPU_TEXTURETYPE_2D,SDL_GPU_TEXTUREUSAGE_COLOR_TARGET|SDL_GPU_TEXTUREUSAGE_SAMPLER|SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE)&&
         SDL_GPUTextureSupportsFormat(dev_,SDL_GPU_TEXTUREFORMAT_R8_UINT,SDL_GPU_TEXTURETYPE_2D,SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE)&&
         SDL_GPUTextureSupportsFormat(dev_,SDL_GPU_TEXTUREFORMAT_R32_UINT,SDL_GPU_TEXTURETYPE_2D,SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE);
+#ifndef _WIN32
+    capabilities_.cmaa2 = false;  // compute shaders are not exported to SPIR-V yet
+#endif
     RgbaImage white;
     white.width = white.height = 1;
     white.pixels = { 255, 255, 255, 255 };
@@ -371,7 +383,7 @@ bool SdlGpuDevice::Init(const GpuDeviceDesc& desc, std::string* error) {
 }
 
 bool SdlGpuDevice::CreateShaders(std::string* error) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(HOTD2_SPIRV)
     struct Def {
         const char* src;
         size_t size;
@@ -382,54 +394,28 @@ bool SdlGpuDevice::CreateShaders(std::string* error) {
         Uint32 samplers, uniforms;
         SDL_GPUShader** out;
     };
-    const D3D_SHADER_MACRO vsIn[] = { { "IN0", "TEXCOORD0" }, { "IN1", "TEXCOORD1" }, { "IN2", "TEXCOORD2" } };
-    std::vector<D3D_SHADER_MACRO> vs(std::begin(vsIn), std::end(vsIn));
-    vs.push_back({ "CB_REG", "register(b0, space1)" });
-    std::vector<D3D_SHADER_MACRO> spriteVs = vs;
-    spriteVs.push_back({ "SDLGPU_UBYTE4", "1" });
-    const std::vector<D3D_SHADER_MACRO> ps = { { "CB_REG", "register(b0, space3)" }, { "TEX_REG", "register(t0, space2)" },
-        { "SAMP_REG", "register(s0, space2)" }, {"TEX1_REG","register(t1, space2)"},{"TEX2_REG","register(t2, space2)"},
-        {"POINT_SAMP_REG","register(s1, space2)"},{"DEPTH_TEX_REG","register(t1, space2)"},{"DEPTH_SAMP_REG","register(s1, space2)"},
-        {"MATERIAL_TEX_REG","register(t2, space2)"},{"MATERIAL_SAMP_REG","register(s2, space2)"},
-        {"PREVIOUS_DEPTH_REG","register(t1, space2)"},{"TEX3_REG","register(t3, space2)"},{"TEX4_REG","register(t4, space2)"} };
-    const auto smaa=SmaaShaderSource(),fsr=FsrShaderSource();
-    auto aoMacros=ps;aoMacros.push_back({"AO_MODULATE_ONLY","1"});
-    const auto reactiveModel=ReactiveModelShaderSource(true),reactiveSprite=ReactiveSpriteShaderSource();
-    auto shadowVs=vs;shadowVs.push_back({"SHADOW_CB_REG","register(b1, space1)"});
-    auto modelPs=ps;modelPs.push_back({"RASTER_SHADOW_MAP","1"});
-    modelPs.push_back({"SHADOW_CB_REG","register(b1, space3)"});modelPs.push_back({"SHADOW_TEX_REG","register(t3, space2)"});modelPs.push_back({"SHADOW_SAMP_REG","register(s3, space2)"});
-    auto prelitVs=vs;prelitVs.push_back({"NAOMI_PRELIT","1"});prelitVs.push_back({"IN3","TEXCOORD3"});
-    Def defs[] = {
-        {kSceneEffectsShaderHlsl,sizeof(kSceneEffectsShaderHlsl)-1,"reflectionps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,4,1,&sceneEffectsPs_[0]},
-        {kSceneEffectsShaderHlsl,sizeof(kSceneEffectsShaderHlsl)-1,"fogps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,4,1,&sceneEffectsPs_[1]},
-        {kSceneEffectsShaderHlsl,sizeof(kSceneEffectsShaderHlsl)-1,"dofps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,4,1,&sceneEffectsPs_[2]},
-        {kReflectionSurfaceShaderHlsl,sizeof(kReflectionSurfaceShaderHlsl)-1,"vsmain","vs_5_1",vs,SDL_GPU_SHADERSTAGE_VERTEX,0,1,&reflectionSurfaceVs_},
-        {kReflectionSurfaceShaderHlsl,sizeof(kReflectionSurfaceShaderHlsl)-1,"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,2,1,&reflectionSurfacePs_},
-
-        { kModelShaderHlsl, sizeof(kModelShaderHlsl) - 1, "vsmain", "vs_5_1", vs, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1, &modelVs_ },
-        { kModelShaderHlsl, sizeof(kModelShaderHlsl)-1,"vsmain","vs_5_1",prelitVs,SDL_GPU_SHADERSTAGE_VERTEX,0,1,&naomiPrelitVs_ },
-        { kModelShaderHlsl, sizeof(kModelShaderHlsl) - 1, "psmain", "ps_5_1", modelPs, SDL_GPU_SHADERSTAGE_FRAGMENT, 4, 2, &modelPs_ },
-        { kSpriteShaderHlsl, sizeof(kSpriteShaderHlsl) - 1, "vsmain", "vs_5_1", spriteVs, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0, &spriteVs_ },
-        { kSpriteShaderHlsl, sizeof(kSpriteShaderHlsl) - 1, "psmain", "ps_5_1", ps, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, &spritePs_ },
-        { kPresentShaderHlsl, sizeof(kPresentShaderHlsl) - 1, "vsmain", "vs_5_1", vs, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0, &presentVs_ },
-        { kPresentShaderHlsl, sizeof(kPresentShaderHlsl) - 1, "psmain", "ps_5_1", ps, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, &presentPs_ },
-        {smaa.data(),smaa.size(),"edgeps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,3,1,&smaaPs_[0]},
-        {smaa.data(),smaa.size(),"weightps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,3,1,&smaaPs_[1]},
-        {smaa.data(),smaa.size(),"blendps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,3,1,&smaaPs_[2]},
-        {fsr.data(),fsr.size(),"easups","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,3,1,&fsrPs_[0]},
-        {fsr.data(),fsr.size(),"rcasps","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,3,1,&fsrPs_[1]},
-        {kDepthShaderHlsl,sizeof(kDepthShaderHlsl)-1,"vsmain","vs_5_1",vs,SDL_GPU_SHADERSTAGE_VERTEX,0,1,&depthVs_},
-        {kDepthShaderHlsl,sizeof(kDepthShaderHlsl)-1,"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,1,1,&depthPs_},
-        {kAoShaderHlsl,sizeof(kAoShaderHlsl)-1,"psmain","ps_5_1",aoMacros,SDL_GPU_SHADERSTAGE_FRAGMENT,2,1,&aoPs_},
-        {kMotionShaderHlsl,sizeof(kMotionShaderHlsl)-1,"vsmain","vs_5_1",vs,SDL_GPU_SHADERSTAGE_VERTEX,0,1,&motionVs_},
-        {kMotionShaderHlsl,sizeof(kMotionShaderHlsl)-1,"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,2,1,&motionPs_},
-        {kTaaShaderHlsl,sizeof(kTaaShaderHlsl)-1,"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,5,1,&taaPs_},
-        {kTaaCopyShaderHlsl,sizeof(kTaaCopyShaderHlsl)-1,"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,1,0,&taaCopyPs_},
-        {reactiveModel.data(),reactiveModel.size(),"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,1,1,&reactiveModelPs_},
-        {reactiveSprite.data(),reactiveSprite.size(),"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,1,1,&reactiveSpritePs_},
-        {kShadowMapShaderHlsl,sizeof(kShadowMapShaderHlsl)-1,"vsmain","vs_5_1",shadowVs,SDL_GPU_SHADERSTAGE_VERTEX,0,2,&shadowMapVs_},
-        {kShadowMapShaderHlsl,sizeof(kShadowMapShaderHlsl)-1,"psmain","ps_5_1",ps,SDL_GPU_SHADERSTAGE_FRAGMENT,0,0,&shadowMapPs_},
-    };
+#include "sdl_shader_defs.inc"
+#ifndef _WIN32
+    static_assert(sizeof(defs) / sizeof(defs[0]) == kSpirvShaderCount, "regenerate spirv_blobs.h");
+    size_t index = 0;
+    for (Def& d : defs) {
+        SDL_GPUShaderCreateInfo si = {};
+        si.code = kSpirvShaders[index].code;
+        si.code_size = kSpirvShaders[index].size;
+        ++index;
+        si.entrypoint = d.entry;
+        si.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        si.stage = d.stage;
+        si.num_samplers = d.samplers;
+        si.num_uniform_buffers = d.uniforms;
+        *d.out = SDL_CreateGPUShader(dev_, &si);
+        if (!*d.out) {
+            if (error) *error = std::string(d.entry) + ": SDL_CreateGPUShader: " + SDL_GetError();
+            return false;
+        }
+    }
+    return true;
+#else
     for (Def& d : defs) {
         d.macros.push_back({ nullptr, nullptr });
         ID3DBlob* blob = nullptr;
@@ -456,6 +442,7 @@ bool SdlGpuDevice::CreateShaders(std::string* error) {
         }
     }
     return true;
+#endif
 #else
     if (error) *error = "SDL_GPU: no shader compiler on this platform";
     return false;

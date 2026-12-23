@@ -1,0 +1,122 @@
+package org.hotd2re.android;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/** Starts the game, or first imports the player's own game folder from a ZIP file. */
+public class ImportActivity extends Activity {
+    private static final int PICK_ZIP = 1;
+    private TextView status;
+    private Button pick;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if (new File(getExternalFilesDir(null), "game/Hod2.exe").isFile()) {
+            startGame();
+            return;
+        }
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER);
+        status = new TextView(this);
+        status.setText("Escolha um ZIP com a pasta \"game\" (com Hod2.exe) da sua copia do jogo.");
+        status.setGravity(Gravity.CENTER);
+        pick = new Button(this);
+        pick.setText("Escolher ZIP");
+        pick.setOnClickListener(v -> startActivityForResult(
+            new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip"),
+            PICK_ZIP));
+        layout.addView(status);
+        layout.addView(pick, new LinearLayout.LayoutParams(-2, -2));
+        setContentView(layout);
+    }
+
+    private void startGame() {
+        try {
+            File scenes = new File(getExternalFilesDir(null), "scenes");
+            scenes.mkdirs();
+            for (String name : getAssets().list("scenes")) {
+                try (InputStream in = getAssets().open("scenes/" + name)) {
+                    copy(in, new File(scenes, name));
+                }
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot copy scene files", e);
+        }
+        startActivity(new Intent(this, GameActivity.class));
+        finish();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != PICK_ZIP || result != RESULT_OK || data == null) return;
+        pick.setEnabled(false);
+        status.setText("Importando... mantenha o app aberto.");
+        Uri uri = data.getData();
+        new Thread(() -> {
+            String error = null;
+            try {
+                extract(uri);
+            } catch (Exception e) {
+                error = e.getMessage();
+            }
+            final String message = error;
+            runOnUiThread(() -> {
+                if (message == null) {
+                    startGame();
+                } else {
+                    status.setText("Falha: " + message);
+                    pick.setEnabled(true);
+                }
+            });
+        }).start();
+    }
+
+    /** Extracts only what is under a "game" folder, wherever that folder sits inside the ZIP. */
+    private void extract(Uri uri) throws IOException {
+        File root = getExternalFilesDir(null);
+        String prefix = new File(root, "game").getCanonicalPath() + File.separator;
+        File marker = null, partial = null;
+        try (ZipInputStream zip = new ZipInputStream(getContentResolver().openInputStream(uri))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+                String path = "/" + entry.getName().replace('\\', '/');
+                int at = path.toLowerCase(java.util.Locale.ROOT).indexOf("/game/");
+                if (at < 0 || entry.isDirectory()) continue;
+                File out = new File(root, "game/" + path.substring(at + 6));
+                if (!out.getCanonicalPath().startsWith(prefix)) throw new IOException("caminho invalido no ZIP");
+                out.getParentFile().mkdirs();
+                // Hod2.exe marks a finished import, so it gets its real name last.
+                if (path.substring(at + 6).equalsIgnoreCase("Hod2.exe")) {
+                    marker = out = new File(root, "game/Hod2.exe");
+                    partial = new File(root, "game/Hod2.exe.part");
+                    copy(zip, partial);
+                } else {
+                    copy(zip, out);
+                }
+            }
+        }
+        if (marker == null || !partial.renameTo(marker)) throw new IOException("game/Hod2.exe nao encontrado no ZIP");
+    }
+
+    private static void copy(InputStream in, File target) throws IOException {
+        try (OutputStream out = new FileOutputStream(target)) {
+            byte[] buffer = new byte[1 << 16];
+            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+        }
+    }
+}

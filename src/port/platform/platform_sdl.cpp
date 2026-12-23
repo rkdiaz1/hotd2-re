@@ -138,6 +138,7 @@ float NormalizeGamepadAxis(SDL_GamepadAxis axis, Sint16 value) {
 
 Key MapKey(SDL_Keycode k) {
     switch (k) {
+    case SDLK_AC_BACK:
     case SDLK_ESCAPE: return Key::Escape;
     case SDLK_RETURN: case SDLK_KP_ENTER: return Key::Enter;
     case SDLK_SPACE: return Key::Space;

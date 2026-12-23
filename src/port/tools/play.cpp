@@ -38,6 +38,13 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+#ifdef __ANDROID__
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#endif
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -766,6 +773,14 @@ std::string FindGameDir(const char* argv0) {
 }
 
 int main(int argc, char** argv) {
+#ifdef __ANDROID__
+    // Game data, settings and saves live in the app's external files directory.
+    if (const char* root = SDL_GetAndroidExternalStoragePath(); root && chdir(root) == 0)
+        if (freopen("hotd2.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
+    if (const char* cache = SDL_GetAndroidCachePath()) setenv("TMPDIR", cache, 1);
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     // Keep the architecture-specific compatibility label in diagnostics and in
     // the executable; existing updaters verify its bytes against the manifest.
     fprintf(stderr, "HOTD2RE %s (build %s)\n", kReleaseVersion, kBuildName);
@@ -1321,7 +1336,13 @@ int main(int argc, char** argv) {
         const auto& c = net.Config();
         // Replays must start from identical persistent data, independent of either machine's menu history.
         const auto scratchSave =
-            std::filesystem::temp_directory_path() / ("hotd2-network-" + std::to_string(GetCurrentProcessId()) + ".bin");
+            std::filesystem::temp_directory_path() / ("hotd2-network-" + std::to_string(
+#ifdef _WIN32
+            GetCurrentProcessId()
+#else
+            getpid()
+#endif
+        ) + ".bin");
         {
             std::ofstream sf(scratchSave, std::ios::binary | std::ios::trunc);
             sf.write(reinterpret_cast<const char*>(c.save.data()), c.save.size());

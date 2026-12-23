@@ -1,3 +1,4 @@
+#include <cmath>
 #include "effects.h"
 
 #include "camera.h"  // LookAngles (Cam_DirToAngles 0x004016B0)
