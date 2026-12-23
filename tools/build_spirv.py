@@ -11,7 +11,7 @@ names, failed = [], []
 for line in (work / "manifest.tsv").read_text().splitlines():
     index, entry, profile, *macros = line.split("\t")
     spv = work / f"{index}.spv"
-    cmd = [dxc, "-spirv", "-fvk-use-dx-layout", "-fspv-target-env=vulkan1.0", "-T", profile, "-E", entry,
+    cmd = [dxc, "-spirv", "-HV", "2018", "-fvk-use-dx-layout", "-fspv-target-env=vulkan1.0", "-T", profile, "-E", entry,
            "-Fo", str(spv), str(work / f"{index}.hlsl")]
     for macro in macros:
         cmd += ["-D", macro]
