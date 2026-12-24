@@ -1,3 +1,4 @@
+#include "game/platform_features.h"
 #include "port/play/display_menu.h"
 
 #include <algorithm>
@@ -279,7 +280,7 @@ const char* Help(int r) {
 }
 }  // namespace
 const std::vector<int>& DisplayMenu::Rows(Page p, bool naomi, bool typing) {
-    static const std::vector<int> rows[] = {
+    static std::vector<int> rows[] = {
         {kMonitor, kFullscreen, kScale, kViewport, kAspect, kInteger, kVsync, kFrameCap, kTearing, kLowLatency,
          kHdrOutput, kPaperWhite, kBrightness, kGamma, kCalibration, kMenuStyle, kMenuOpacity, kResetGraphics, kBack},
         {kGraphicsMode, kRenderer, kResolutionMode, kRender, kDynamicResolution, kGpuBudget, kTemporalUpscaler, kTemporalQuality,
@@ -290,6 +291,22 @@ const std::vector<int>& DisplayMenu::Rows(Page p, bool naomi, bool typing) {
         {kMasterVolume, kMusicVolume, kGunVolume, kEffectsVolume, kAttractionVolume, kBack},
         {kLightguns, kWiiRemotes, kControllers, kFeedback, kBack},
         {kCrt, kCrtMask, kCrtCurvature, kBack}};
+    // Phones: drop window, desktop renderer and PC peripheral settings.
+    static const bool filteredForPhone = [] {
+        if (game::kPhone)
+            for (auto& list : rows)
+                std::erase_if(list, [](int row) {
+                    switch (row) {
+                        case kMonitor: case kFullscreen: case kScale: case kTearing: case kLowLatency: case kHdrOutput:
+                        case kPaperWhite: case kGraphicsMode: case kRenderer: case kTemporalUpscaler: case kTemporalQuality:
+                        case kFrameGeneration: case kRayShadows: case kLightguns: case kWiiRemotes: case kFeedback:
+                            return true;
+                        default: return false;
+                    }
+                });
+        return true;
+    }();
+    (void)filteredForPhone;
     static const std::vector<int> naomiRows = [] {
         auto filtered = rows[kGraphics];
         std::erase_if(filtered, NaomiSceneRow);

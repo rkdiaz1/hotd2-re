@@ -19,6 +19,13 @@ void TouchGuns::Aim(float nx, float ny) {
 void TouchGuns::OnFingerDown(uint64_t finger, float nx, float ny, double t) {
     fingers_.push_back({ finger, nx, ny, t });
     const size_t n = fingers_.size();
+    if (nx * config.displayW < config.reloadCorner * config.displayH && ny > 1 - config.reloadCorner) {
+        if (p1_.connected) {
+            p1_.onScreen = false;
+            Press(kReload);
+        }
+        return;  // never a shot, and never the aiming finger
+    }
     if (n == 1) {
         float gx, gy;
         const bool onImage = ApplyAspect(nx, ny, config.displayW, config.displayH, config.aspect, &gx, &gy);

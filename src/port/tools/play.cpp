@@ -55,6 +55,7 @@
 #include <windows.h>  // MessageBoxA (no game folder found)
 #endif
 
+#include "game/platform_features.h"
 #include "game/exe_image.h"
 #include "game/hud.h"
 #include "game/menu_pointer.h"
@@ -2316,7 +2317,7 @@ int main(int argc, char** argv) {
         int steps = 1;
         bool netStalled = false;
         net.PollLobbyCleanup();  // cancellation continues after leaving the lobby screen
-        const bool showHomeRooms = !netplay && world.Hud().nightShiftPage == 0 && (!headless || getenv("HOTD2_TEST_HOME_DIRECTORY"));
+        const bool showHomeRooms = !game::kPhone && !netplay && world.Hud().nightShiftPage == 0 && (!headless || getenv("HOTD2_TEST_HOME_DIRECTORY"));
         if (showHomeRooms && !net.LobbyCancellationPending()) {
             if (!homeDirectoryOpen) {
                 homeDirectoryOpen = homeDirectory.OpenJoiner(0, nullptr);

@@ -1,4 +1,5 @@
 #include "play/menu_game_switch.h"
+#include "game/platform_features.h"
 #include <algorithm>
 #include <cmath>
 
@@ -34,7 +35,7 @@ std::vector<game::SpriteDef> MenuGameLogos(const game::WorldHud& hud) {
         TypingLogo(out,22,14,216,135);
     else if(hud.typingHome && hud.nightShiftPage==3)
         TypingLogo(out,22,5,110,69);
-    if(hud.nightShiftPage==0) {
+    if(hud.nightShiftPage==0 && !game::kPhone) {
         const bool focused=!hud.menuSwitching && hud.nightShiftRow==(hud.typingHome?5:7);
         const float scale=focused?1.05f:1.f;
         const float width=230*scale,height=102*scale;

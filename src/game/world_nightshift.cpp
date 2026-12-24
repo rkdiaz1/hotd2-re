@@ -1,3 +1,4 @@
+#include "game/platform_features.h"
 #include "game/world_nightshift.h"
 
 #include <algorithm>
@@ -17,12 +18,20 @@ struct Row { const char* label; int action; };
 enum { kPlay=100, kPractice, kLeaderboard, kOnline, kOptions, kExit, kHome, kHorde, kRandomizer, kScene,
        kHost, kBrowse, kPeer, kArcadeBoard, kOriginalBoard, kHordeBoard, kBossBoard, kBossPrev, kBossNext, kBoardSource, kPublish,
        kHomeRoom, kExtras, kTyping, kTypingStart, kTypingBoard, kTypingDrill, kSwitchGame, kTypingArcade };
-constexpr Row kHomeRows[]={{"PLAY",kPlay},{"PRACTICE",kPractice},{"LEADERBOARD",kLeaderboard},{"ONLINE",kOnline},{"EXTRAS",kExtras},{"OPTIONS",kOptions},{"EXIT",kExit}};
+constexpr Row kHomeRows[]={{"PLAY",kPlay},{"PRACTICE",kPractice},{"LEADERBOARD",kLeaderboard},
+#ifndef __ANDROID__
+    {"ONLINE",kOnline},
+#endif
+    {"EXTRAS",kExtras},{"OPTIONS",kOptions},{"EXIT",kExit}};
 constexpr int kHomeCount = int(std::size(kHomeRows));
 constexpr Row kTypingHomeRows[]={{"ARCADE",kTypingArcade},{"ORIGINAL",kTyping},{"DRILL",kTypingDrill},{"LEADERBOARD",kLeaderboard},{"OPTIONS",kOptions},{"EXIT",kExit}};
 constexpr Row kPlayRows[]={{"ARCADE",0},{"ORIGINAL",1},{"CHALLENGES",2},{"BOSS MODE",3},{"HORDE MODE",kHorde},{"RANDOMIZER",kRandomizer},{"BACK",kHome}};
 constexpr Row kPracticeRows[]={{"SCENE SELECT",kScene},{"BACK",kHome}};
-constexpr Row kBoardRows[]={{"SOURCE: LOCAL",kBoardSource},{"ARCADE",kArcadeBoard},{"ORIGINAL",kOriginalBoard},{"HORDE",kHordeBoard},{"BOSS MODE",kBossBoard},{"TYPING OF DEAD",kTypingBoard},{"BACK",kHome}};
+constexpr Row kBoardRows[]={{"SOURCE: LOCAL",kBoardSource},{"ARCADE",kArcadeBoard},{"ORIGINAL",kOriginalBoard},{"HORDE",kHordeBoard},{"BOSS MODE",kBossBoard},
+#ifndef __ANDROID__
+    {"TYPING OF DEAD",kTypingBoard},
+#endif
+    {"BACK",kHome}};
 constexpr Row kTypingBoardRows[]={{"SOURCE: LOCAL",kBoardSource},{"BACK",kHome}};
 constexpr int kTypingBoardTable = 13;
 constexpr bool TimeBoard(int table) { return table>=3 && table<=12; }
@@ -450,7 +459,7 @@ void ExtrasHub(World::Impl& w) {
         Text(w,350,230+line*25,description.substr(start,end-start),.65f);
         start=end;while(start<description.size()&&description[start]==' ')++start;++line;
     }
-    Text(w,24,453,"ARROWS SELECT   ENTER / SHOOT CONFIRM   ESC / RELOAD BACK",.48f,0xFFB2B3AB);
+    Text(w,24,453,kPhone?"TAP TO CONFIRM   RELOAD TO GO BACK":"ARROWS SELECT   ENTER / SHOOT CONFIRM   ESC / RELOAD BACK",.48f,0xFFB2B3AB);
 }
 
 void ExtrasPage(World::Impl& w) {
@@ -608,7 +617,7 @@ void NightShiftMenuFrame(World::Impl& w) {
         Text(w,26,78,"LEADERBOARD",.81f);top=130;pitch=40;height=35;right=187;scale=.60f;
     }
     const int roomCount=page==0?int(f.homeRooms.size()):0;
-    const int total=count+(page==0?1+roomCount:0);
+    const int total=count+(page==0&&!kPhone?1+roomCount:0);
     if (!modal) f.nightShiftRow=std::clamp(f.nightShiftRow,0,total-1);
     uint32_t buttons=switching||modal?0:(w.pressed&0xFFF)|((w.pressed>>16)&0xFFF);
     if(switching)w.pressed&=~0x0fff0fff;
@@ -627,7 +636,7 @@ void NightShiftMenuFrame(World::Impl& w) {
         int row=-1;
         for(int i=0;i<count;++i)if(Hit(in,left,top+i*pitch,right,top+i*pitch+height))row=i;
         if(page==0) {
-            if(Hit(in,366,104,612,214))row=count;
+            if(!kPhone&&Hit(in,366,104,612,214))row=count;
             for(int i=0;i<roomCount;++i)if(Hit(in,366,280+i*50,612,324+i*50))row=count+1+i;
         }
         const bool moved=in.x!=f.nightShiftAimX||in.y!=f.nightShiftAimY;
@@ -665,7 +674,7 @@ void NightShiftMenuFrame(World::Impl& w) {
         const char* label=page==3&&i==0?(f.nightShiftShared?"SOURCE: ONLINE":"SOURCE: LOCAL"):rows[i].label;
         Button(w,left,top+i*pitch,right,top+i*pitch+height,label,modal?i==0:f.nightShiftRow==i,scale,boardSel);
     }
-    if(page==0) {
+    if(page==0&&!kPhone) {
         Panel(w,366,272,612,273,0xFF726B58);
         Text(w,366,250,"ONLINE LOBBIES",.72f);
         if(roomCount==0)Text(w,378,303,f.homeRoomsStatus.substr(0,29),.48f,0xFFB2B3AB);
@@ -697,7 +706,7 @@ void NightShiftMenuFrame(World::Impl& w) {
         Leaderboard(w);
         Text(w,24,466,(f.leaderboardPublishStatus.empty()?"ELIGIBLE RUNS SUBMIT AUTOMATICALLY":f.leaderboardPublishStatus).substr(0,50),.40f,0xFFB9AA91);
     }
-    Text(w,24,453,"ARROWS SELECT   ENTER / SHOOT CONFIRM   ESC / RELOAD BACK",.48f,0xFFB2B3AB);
+    Text(w,24,453,kPhone?"TAP TO CONFIRM   RELOAD TO GO BACK":"ARROWS SELECT   ENTER / SHOOT CONFIRM   ESC / RELOAD BACK",.48f,0xFFB2B3AB);
     if(modal)TypingOptionsPage(w);
     LoadSprites(w,spriteStart);
 }

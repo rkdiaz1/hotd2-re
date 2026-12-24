@@ -24,6 +24,7 @@ struct TouchConfig {
     float moveTolerance = 0.03f;      // a finger that moved farther (normalized window units) is not a long press
     Aspect aspect = Aspect::Stretch;  // how the game image sits in the window
     float displayW = 4, displayH = 3; // window size (its aspect ratio is used with Pillarbox43)
+    float reloadCorner = 0;           // side of an on-screen reload button in the bottom-left corner, in window heights
 };
 
 class TouchGuns final : public GunSource {

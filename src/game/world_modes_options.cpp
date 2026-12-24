@@ -9,6 +9,7 @@
 // (Display Settings, whose page play.exe draws itself: ModesState::optDisplayRequests -> WorldHud::portDisplayRequests)
 // after Wii Remotes in the port menu; audio previews live in Extras.
 
+#include "game/platform_features.h"
 #include <algorithm>
 #include <cstring>
 
@@ -118,6 +119,7 @@ int OptRows(const ModesState& m, int out[11 + kPortRows]) {
 // Lines the cursor skips: 3 (hidden colour) unless 0x007DD030, 8 (controller) without a gun controller, 5
 // (calibration) without a pad player.
 bool OptSkipped(const ModesState& m, const Allow& a, int i) {
+    if (kPhone && (i == 5 || i == 8)) return true;  // Wii Remotes, light guns
     return (i == 3 && m.optHidden == 0) || (i == 8 && !a.controller) || (i == 5 && !a.calibrate) ||
            ((i == 6 || i == 7) && !a.previews);
 }

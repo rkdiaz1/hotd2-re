@@ -398,6 +398,9 @@ bool Platform::Init(const Options& o, std::string* error) {
         SDL_GetWindowSize(m.window, &w, &h);
         m.touch.config.displayW = static_cast<float>(w);
         m.touch.config.displayH = static_cast<float>(h);
+#ifdef __ANDROID__
+        m.touch.config.reloadCorner = 0.22f;  // matches the button drawn by GameActivity
+#endif
         Guns();
         m.OpenGamepads();
     }
