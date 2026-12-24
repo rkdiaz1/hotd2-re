@@ -278,7 +278,8 @@ int PauseMenu::ConfirmAt(float px, float py) {
 float PauseMenu::ModernRowTop(int row) { return game::kPhone ? 130.f + 52.f * row : 152.f + 56.f * row; }
 
 int PauseMenu::ModernRowAt(float px, float py) {
-    if (px < kModernRowLeft || px >= kModernRowRight) return -1;
+    // The phone rows span the screen, with their labels at its left edge.
+    if (px < (game::kPhone ? 26.f : kModernRowLeft) || px >= (game::kPhone ? 614.f : kModernRowRight)) return -1;
     for (int row = 0; row < kRowCount; ++row) {
         const float top = ModernRowTop(row);
         if (py >= top - 1 && py < top + (game::kPhone ? 45 : 40)) return row;

@@ -416,6 +416,9 @@ void ExtrasHub(World::Impl& w) {
     constexpr const char* descriptions[]={"PLAY THE COMPLETE SOUNDTRACK", "BROWSE EFFECTS AND VOICE RECORDINGS",
                                            "VIEW CHARACTERS AND THEIR ANIMATIONS", "RETURN TO THE MAIN MENU"};
     constexpr float top=140, pitch=52, height=44;
+    // Phones leave Sound Effects out: rows[] maps what is shown to the entry it stands for.
+    constexpr int rows[]={0,kPhone?2:1,kPhone?3:2,3};
+    constexpr int count=kPhone?3:4;
     int action=-1;
     bool shot=false;
     for(int p=0;p<2;++p) {
@@ -425,15 +428,17 @@ void ExtrasHub(World::Impl& w) {
         f.extrasAimX[p]=in.x;f.extrasAimY[p]=in.y;
         shot|=in.fired;
         if(!moved&&!in.fired)continue;
-        for(int row=0;row<4;++row)if(Hit(in,24,top+row*pitch,322,top+row*pitch+height)) {
-            f.extrasColumn=row;
-            if(in.fired)action=row;
+        for(int row=0;row<count;++row)if(Hit(in,24,top+row*pitch,322,top+row*pitch+height)) {
+            f.extrasColumn=rows[row];
+            if(in.fired)action=rows[row];
         }
         if(in.fired)break;
     }
     const uint32_t buttons=(w.pressed&0xFFF)|((w.pressed>>16)&0xFFF);
-    if(buttons&0x10)f.extrasColumn=(f.extrasColumn+3)%4;
-    if(buttons&0x20)f.extrasColumn=(f.extrasColumn+1)%4;
+    int at=0;
+    for(int row=0;row<count;++row)if(rows[row]==f.extrasColumn)at=row;
+    if(buttons&0x10)f.extrasColumn=rows[(at+count-1)%count];
+    if(buttons&0x20)f.extrasColumn=rows[(at+1)%count];
     if(buttons&2)action=3;
     else if((buttons&0xC)&&!shot)action=f.extrasColumn;
     f.extrasWheel=0;f.extrasWheelColumn=-1;
@@ -450,8 +455,8 @@ void ExtrasHub(World::Impl& w) {
         return;
     }
     Text(w,26,83,"EXTRAS",1.45f);
-    for(int row=0;row<4;++row)
-        Button(w,24,top+row*pitch,322,top+row*pitch+height,names[row],f.extrasColumn==row,kPhone?1.05f:.87f);
+    for(int row=0;row<count;++row)
+        Button(w,24,top+row*pitch,322,top+row*pitch+height,names[rows[row]],f.extrasColumn==rows[row],kPhone?1.05f:.87f);
     Text(w,350,195,"EXTRAS",.64f,0xFFBBAA91);
     const std::string description=PhoneText(descriptions[std::clamp(f.extrasColumn,0,3)]);
     size_t start=0;int line=0;
