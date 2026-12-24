@@ -4532,6 +4532,10 @@ int main(int argc, char** argv) {
             const bool cutscene = !page && world.PortCutsceneSkippable();
             world.SetPortAutoReload(volumes.display.autoReload);
             world.SetPortBigHead(volumes.display.bigHead);
+            if (plat.TakeResumed()) {  // the system may have dropped the audio stream while the app was away
+                for (auto* out : {sndBackend.get(), attractionBackend.get()}) if (out) out->Suspend();
+                for (auto* out : {sndBackend.get(), attractionBackend.get()}) if (out) out->Restore();
+            }
             plat.SetTouchState(page, match, !volumes.display.autoReload, cutscene);
             if (plat.TakeTouchLongPress() && cutscene) world.PortSkipCutscene();
         }

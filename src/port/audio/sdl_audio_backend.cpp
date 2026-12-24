@@ -20,6 +20,8 @@ public:
     const char* Name() const override { return "sdl"; }
     bool Init(const std::string& gameDir) override;
     void Shutdown();
+    void Suspend() override;
+    void Restore() override;
 
     bool Open(int ch, const std::string& path, bool streamed) override;
     bool Duplicate(int src, int dst) override;
@@ -80,6 +82,25 @@ void SdlAudioBackend::Shutdown() {
     master_ = 0;
     if (init_) SDL_QuitSubSystem(SDL_INIT_AUDIO);
     init_ = false;
+}
+
+void SdlAudioBackend::Suspend() {
+    if (!master_) return;
+    for (Channel& c : ch_) {
+        if (c.stream) SDL_DestroyAudioStream(c.stream);  // pos / feeding / queued / running stay for Restore
+        c.stream = nullptr;
+    }
+    SDL_CloseAudioDevice(master_);
+    master_ = 0;
+}
+
+void SdlAudioBackend::Restore() {
+    if (!init_ || master_) return;
+    const SDL_AudioSpec spec = { SDL_AUDIO_F32, 2, 44100 };
+    master_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+    if (!master_) return;
+    for (Channel& c : ch_)
+        if (c.pcm && CreateStream(c) && c.running) SDL_ResumeAudioStreamDevice(c.stream);
 }
 
 void SDLCALL SdlAudioBackend::Feed(void* user, SDL_AudioStream* stream, int additional, int) {

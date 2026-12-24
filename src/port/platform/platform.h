@@ -130,6 +130,7 @@ public:
     // button; cutscene = a long press takes longer and skips. TakeTouchDrag / TakeTouchSwipe: the menu gestures since the last call (TouchGuns).
     void SetTouchState(bool menu, bool match, bool reload, bool cutscene);
     bool TakeTouchLongPress();
+    bool TakeResumed();  // the app came back from the background since the last call
     void EditTouchButtons();  // open the layout editor of the on-screen buttons
     float TakeTouchDrag();
     int TakeTouchSwipe();

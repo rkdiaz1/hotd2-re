@@ -1,5 +1,6 @@
 package org.hotd2re.android;
 
+import android.content.pm.ActivityInfo;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -131,6 +132,13 @@ public class GameActivity extends SDLActivity {
     private void closeEditor() {
         mLayout.removeView(editor);
         editor = null;
+    }
+
+    // Either landscape side, following the sensor even with auto-rotate off; never portrait. SDL would otherwise
+    // replace the manifest's choice when it creates its window.
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     @Override

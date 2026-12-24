@@ -263,6 +263,7 @@ struct Platform::Impl {
     }
     // Application activation (Event::Type::Focus): the last state reported, and the state the platform saw last.
     bool activeReported = true, activeNow = true;
+    bool resumed = false;  // back from the background (TakeResumed)
 #ifdef _WIN32
     HWND hwnd = nullptr;
     input::RawInputGuns raw;
@@ -510,6 +511,9 @@ bool Platform::PollEvent(Event* e) {
             if (focusChange()) return true;
             continue;
 #endif
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+            m.resumed = true;
+            continue;
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             e->type = Event::Type::Quit;
@@ -765,6 +769,7 @@ void Platform::EditTouchButtons() {
     SDL_SendAndroidMessage(0x8001, 0);
 #endif
 }
+bool Platform::TakeResumed() { return std::exchange(impl_->resumed, false); }
 bool Platform::TakeTouchLongPress() { return impl_->touch.TakeLongPress(); }
 float Platform::TakeTouchDrag() { return impl_->touch.TakeDrag(); }
 int Platform::TakeTouchSwipe() { return impl_->touch.TakeSwipe(); }

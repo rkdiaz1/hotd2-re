@@ -19,6 +19,10 @@ class AudioOutput : public game::SoundBackend {
 public:
     virtual const char* Name() const = 0;
     virtual bool Init(const std::string& gameDir) = 0;  // paths given to Open are relative to gameDir
+    // Close the system device and open it again, keeping every channel and its position. Phones may drop the stream of
+    // an app left in the background. Suspend every output before restoring any, or the shared device stays open.
+    virtual void Suspend() {}
+    virtual void Restore() {}
     void SetTypingReference(const game::TypingReference* reference) { typing_ = reference; }
     void SetNaomiAudio(const NaomiAudio* audio) { naomi_ = audio; }
 
