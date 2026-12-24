@@ -1,6 +1,9 @@
 #include "render/ui_font.h"
 
 #include <algorithm>
+#ifdef __ANDROID__
+#include <fstream>
+#endif
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -55,6 +58,24 @@ bool UiFont::Init() {
         SelectObject(dc, previousFont); SelectObject(dc, previousBitmap);
         DeleteObject(font); DeleteObject(bitmap); DeleteDC(dc);
         if (!ok) return false;
+    }
+    available_ = true;
+#elif defined(__ANDROID__)
+    // Atlas of the system font, written by ImportActivity: per face int32 height, 95 advances, one coverage byte per pixel.
+    constexpr int width = 1280, height = 576;
+    std::ifstream file("uifont.bin", std::ios::binary);
+    std::vector<uint8_t> coverage(static_cast<size_t>(width) * height);
+    for (auto& face : faces_) {
+        int32_t lineHeight = 0;
+        file.read(reinterpret_cast<char*>(&lineHeight), sizeof(lineHeight));
+        file.read(reinterpret_cast<char*>(face.advance.data()), sizeof(float) * face.advance.size());
+        file.read(reinterpret_cast<char*>(coverage.data()), static_cast<std::streamsize>(coverage.size()));
+        if (!file || lineHeight <= 0 || lineHeight > 92) return false;
+        face.height = lineHeight;
+        face.image.width = width;
+        face.image.height = height;
+        face.image.pixels.assign(coverage.size() * 4, 255);
+        for (size_t i = 0; i < coverage.size(); ++i) face.image.pixels[i * 4 + 3] = coverage[i];
     }
     available_ = true;
 #endif

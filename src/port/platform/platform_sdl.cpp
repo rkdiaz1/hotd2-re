@@ -352,7 +352,12 @@ bool Platform::Init(const Options& o, std::string* error) {
         return false;
     }
     m.sdlVideo = true;
-    m.window = SDL_CreateWindow(o.title.c_str(), o.width, o.height, (o.resizable ? SDL_WINDOW_RESIZABLE : 0) | (o.hidden ? SDL_WINDOW_HIDDEN : 0));
+#ifdef __ANDROID__
+    const SDL_WindowFlags deviceFlags = SDL_WINDOW_FULLSCREEN;  // hide the status and navigation bars
+#else
+    const SDL_WindowFlags deviceFlags = 0;
+#endif
+    m.window = SDL_CreateWindow(o.title.c_str(), o.width, o.height, deviceFlags | (o.resizable ? SDL_WINDOW_RESIZABLE : 0) | (o.hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!m.window) {
         if (error) *error = std::string("SDL_CreateWindow: ") + SDL_GetError();
         return false;
@@ -644,6 +649,10 @@ void Platform::ClientSize(int* w, int* h) const {
 }
 
 bool Platform::SetFullscreen(bool on, bool exclusive) {
+#ifdef __ANDROID__
+    on = true;
+    exclusive = false;
+#endif
     Impl& m = *impl_;
     if (!m.window) return false;
     const SDL_DisplayID display = SDL_GetDisplayForWindow(m.window);

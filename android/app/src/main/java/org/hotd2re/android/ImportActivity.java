@@ -7,6 +7,11 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.os.Build;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -21,6 +26,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -114,8 +121,45 @@ public class ImportActivity extends Activity {
         } catch (IOException e) {
             throw new IllegalStateException("cannot copy scene files", e);
         }
+        try {
+            writeFontAtlas(new File(getExternalFilesDir(null), "uifont.bin"));
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot write the menu font", e);
+        }
         startActivity(new Intent(this, GameActivity.class));
         finish();
+    }
+
+    /** The menus' font: a 16 x 6 grid of 80 x 96 cells for ASCII 32..126, one face for titles and one for text. */
+    private static void writeFontAtlas(File target) throws IOException {
+        final int width = 1280, height = 576;
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        int[] pixels = new int[width * height];
+        try (OutputStream out = new FileOutputStream(target)) {
+            for (int weight : new int[] { 800, 600 }) {
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(Color.WHITE);
+                paint.setTextSize(64);
+                paint.setTypeface(Typeface.create(Typeface.create("sans-serif-condensed", Typeface.NORMAL), weight, false));
+                Paint.FontMetrics metrics = paint.getFontMetrics();
+                bitmap.eraseColor(Color.TRANSPARENT);
+                ByteBuffer header = ByteBuffer.allocate(4 + 95 * 4).order(ByteOrder.LITTLE_ENDIAN);
+                header.putInt(Math.min(92, (int) Math.ceil(metrics.descent - metrics.ascent)));
+                for (int slot = 0; slot < 95; ++slot) {
+                    String glyph = String.valueOf((char) (32 + slot));
+                    header.putFloat(Math.min(76f, paint.measureText(glyph)));
+                    canvas.drawText(glyph, slot % 16 * 80 + 2, slot / 16 * 96 + 2 - metrics.ascent, paint);
+                }
+                out.write(header.array());
+                bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+                byte[] coverage = new byte[pixels.length];
+                for (int i = 0; i < pixels.length; ++i) coverage[i] = (byte) (pixels[i] >>> 24);
+                out.write(coverage);
+            }
+        } finally {
+            bitmap.recycle();
+        }
     }
 
     @Override
