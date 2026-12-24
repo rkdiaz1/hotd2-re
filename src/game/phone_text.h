@@ -43,6 +43,25 @@ inline std::string PhoneText(const std::string& s) {
         {"VIEW CHARACTERS AND THEIR ANIMATIONS", "VEJA PERSONAGENS E ANIMAÇÕES"},
         {"EFFECTS + VOICE RECORDINGS", "EFEITOS E VOZES"}, {"PAUSE", "PAUSAR"}, {"RESET", "REINICIAR"},
         {"< PREV", "< ANTES"}, {"NEXT >", "DEPOIS >"},
+        // controllers
+        {"CONTROLLERS", "CONTROLES"}, {"Player", "Jogador"}, {"Player 1", "Jogador 1"}, {"Player 2", "Jogador 2"},
+        {"Aim sensitivity", "Sensibilidade"}, {"Stick deadzone", "Zona morta"}, {"Fire", "Atirar"},
+        {"Reload", "Recarregar"}, {"Pause", "Pausar"}, {"Restore defaults", "Restaurar padrão"},
+        {"Menu/Options", "Menu/Opções"},
+        {"P1: Not connected    P2: Not connected", "J1: desconectado    J2: desconectado"},
+        {"P1: Connected    P2: Not connected", "J1: conectado    J2: desconectado"},
+        {"P1: Not connected    P2: Connected", "J1: desconectado    J2: conectado"},
+        {"P1: Connected    P2: Connected", "J1: conectado    J2: conectado"},
+        {"Player 1 defaults restored", "Padrão do jogador 1 restaurado"},
+        {"Player 2 defaults restored", "Padrão do jogador 2 restaurado"},
+        {"Shared button swapped; alternate buttons kept.", "Botão trocado entre as funções."},
+        // model viewer and sound lists
+        {"CHOOSE A CATEGORY AND A MODEL", "ESCOLHA UMA CATEGORIA E UM MODELO"}, {"AGENTS", "AGENTES"},
+        {"CIVILIANS", "CIVIS"}, {"ENEMIES", "INIMIGOS"}, {"BOSSES", "CHEFES"}, {"MUTE", "MUDO"},
+        {"UNMUTE", "COM SOM"}, {"ANIMATION", "ANIMAÇÃO"}, {"CHOOSE CLIP", "ESCOLHER"}, {"UNAVAILABLE", "INDISPONÍVEL"},
+        {"NO RECORDINGS FOUND", "NENHUM ÁUDIO ENCONTRADO"}, {"Attract Mode", "Demonstração"},
+        {"Clear Jingle", "Fase concluída"}, {"Game Over", "Fim de jogo"}, {"Item Selection", "Escolha de itens"},
+        {"House of the Dead 1 Intro", "Abertura do House of the Dead 1"}, {"Rankings", "Recordes"},
         // pause
         {"PAUSED", "PAUSADO"}, {"PAUSED BY PLAYER 1", "PAUSADO PELO JOGADOR 1"}, {"Resume", "Continuar"},
         {"Options", "Opções"}, {"Return to Main Menu", "Voltar ao menu principal"},
@@ -102,6 +121,17 @@ inline std::string PhoneText(const std::string& s) {
     };
     if (const auto it = pt.find(s); it != pt.end()) return it->second;
     if (s.rfind("Style ", 0) == 0) return "Estilo " + s.substr(6);
+    // Track names: "Chapter 5 Boss 1 (Standard)", "Long Ending (Alternate)", ...
+    if (s.find("(Standard)") != std::string::npos || s.find("(Alternate)") != std::string::npos) {
+        std::string out = s;
+        for (const auto& [from, to] : {std::pair<const char*, const char*>{"Chapter Clear", "Capítulo concluído"},
+                                       {"Chapter", "Capítulo"}, {"Boss Battle", "Batalha de chefe"}, {"Boss Mode", "Modo chefe"},
+                                       {"Boss", "Chefe"}, {"Long Ending", "Final longo"}, {"Short Ending", "Final curto"},
+                                       {"Name Entry", "Registro de nome"}, {"(Standard)", "(Padrão)"},
+                                       {"(Alternate)", "(Alternativa)"}})
+            if (const auto at = out.find(from); at != std::string::npos) out.replace(at, std::string(from).size(), to);
+        return out;
+    }
     return s;
 }
 

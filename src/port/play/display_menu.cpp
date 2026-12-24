@@ -1448,7 +1448,8 @@ void DisplayMenu::ModernHud(const DisplaySettings& d, game::WorldHud& hud) const
         return;
     }
     text(26, 20, "OPTIONS", 1.25f);
-    const auto notice = StatusLines(status_);
+    const bool diagnostics = kBig && status_.find("Active renderer") != std::string::npos;
+    const auto notice = StatusLines(diagnostics ? std::string() : status_);
     for (size_t i = 0; i < notice.size(); ++i) text(210, 25 + float(i) * 16, notice[i], .38f);
     for (int page = 0; page < kPageCount; ++page) {
         if (page == page_ || kBig)

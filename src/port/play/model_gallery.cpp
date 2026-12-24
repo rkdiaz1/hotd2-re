@@ -1,3 +1,4 @@
+#include "game/platform_features.h"
 #include "model_gallery.h"
 
 #include <algorithm>
@@ -806,19 +807,20 @@ std::vector<game::WorldHud::MenuText> ModelGallery::Text() const {
         const auto rows=p.Entries();
         for(int r=0;r<kVisible && p.top+r<static_cast<int>(rows.size());++r)
             add(228,121+r*33,ModelCatalog()[rows[p.top+r]].name,.64f,p.top+r==p.row?kWhite:kMuted);
-        add(24,431,"BACK",.6f); add(216,431,"ARROWS  BROWSE   ENTER / SHOOT  VIEW",.46f,kMuted);
+        add(24,431,"BACK",.6f); add(216,431,game::kPhone?"TOQUE EM UM NOME PARA VER":"ARROWS  BROWSE   ENTER / SHOOT  VIEW",.46f,kMuted);
         add(216,453,std::to_string(std::min(p.top+1,static_cast<int>(rows.size())))+"-"+
-            std::to_string(std::min(p.top+kVisible,static_cast<int>(rows.size())))+" / "+std::to_string(rows.size())+"    WHEEL  SCROLL",.43f,kMuted);
+            std::to_string(std::min(p.top+kVisible,static_cast<int>(rows.size())))+" / "+std::to_string(rows.size())+(game::kPhone?"":"    WHEEL  SCROLL"),.43f,kMuted);
     } else {
         add(24,26,p.Entry()?p.Entry()->name:"MODEL VIEWER",.9f); add(551,33,"BACK",.55f);
         add(444,33,p.muted?"UNMUTE":"MUTE",.5f,p.muted?kRed:kWhite);
-        add(436,64,"M  TOGGLE SOUND",.3f,kMuted);
+        if(!game::kPhone) add(436,64,"M  TOGGLE SOUND",.3f,kMuted);
         add(24,336,"ANIMATION",.45f,kMuted);
         add(36,365,"<",.6f); add(292,365,">",.6f);
         add(69,365,p.Animation()?p.Animation()->name:"UNAVAILABLE",.53f);
-        add(42,410,"PLAY",.53f,p.playing?kWhite:kMuted); add(126,410,"PAUSE",.53f,p.playing?kMuted:kWhite); add(214,410,"RESET",.53f);
+        add(42,410,game::kPhone?"TOCAR":"PLAY",.53f,p.playing?kWhite:kMuted); add(126,410,"PAUSE",.53f,p.playing?kMuted:kWhite); add(214,410,"RESET",.53f);
         if(p.ready) add(24,445,std::to_string(p.animation+1)+" / "+std::to_string(p.Entry()->animations.size())+
-            "    "+std::to_string(p.tick)+" / "+std::to_string(p.rigs[0].motion.ticks)+" TICKS",.4f,kMuted);
+            "    "+std::to_string(p.tick)+" / "+std::to_string(p.rigs[0].motion.ticks)+(game::kPhone?" QUADROS":" TICKS"),.4f,kMuted);
+        if(!game::kPhone) {
         add(356,355,"CAMERA",.46f,kWhite);
         add(356,376,"LEFT DRAG  ROTATE / TILT",.43f,kMuted);
         add(356,392,"MIDDLE DRAG  RAISE / LOWER",.43f,kMuted);
@@ -826,6 +828,7 @@ std::vector<game::WorldHud::MenuText> ModelGallery::Text() const {
         add(356,424,"W / S, UP / DOWN  HEIGHT",.43f,kMuted);
         add(356,440,"WHEEL, Q / E  ZOOM     R  RESET",.43f,kMuted);
         add(24,466,"ENTER  PLAY / PAUSE    PAGE UP / DOWN  ANIMATION    ESC  BACK",.38f,kMuted);
+        }
         add(238,339,"CHOOSE CLIP",.3f,kMuted);
         if(p.animationList && p.Entry()) {
             const auto& clips=p.Entry()->animations;

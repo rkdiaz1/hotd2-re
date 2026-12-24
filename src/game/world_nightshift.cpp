@@ -451,7 +451,7 @@ void ExtrasHub(World::Impl& w) {
     }
     Text(w,26,83,"EXTRAS",1.45f);
     for(int row=0;row<4;++row)
-        Button(w,24,top+row*pitch,322,top+row*pitch+height,names[row],f.extrasColumn==row,.87f);
+        Button(w,24,top+row*pitch,322,top+row*pitch+height,names[row],f.extrasColumn==row,kPhone?1.05f:.87f);
     Text(w,350,195,"EXTRAS",.64f,0xFFBBAA91);
     const std::string description=PhoneText(descriptions[std::clamp(f.extrasColumn,0,3)]);
     size_t start=0;int line=0;
@@ -470,8 +470,15 @@ void ExtrasPage(World::Impl& w) {
     ExtrasCatalog(w);
     const int col=f.extrasPage==2?1:0;
     const auto& records=col?f.extrasEffects:f.extrasMusic;
-    const int size=int(records.size()),visible=col?10:6;
-    const float pitch=col?25.f:42.f;
+    // Phones: fewer, taller rows and bigger buttons.
+    const int size=int(records.size()),visible=kPhone?(col?7:5):(col?10:6);
+    const float pitch=kPhone?(col?36.f:50.f):(col?25.f:42.f);
+    const float listTop=kPhone?134.f:139.f;
+    const float playLeft=kPhone?356.f:372.f, playStep=kPhone?88.f:84.f, playWidth=kPhone?84.f:76.f;
+    const float playTop=kPhone?5.f:8.f, playBottom=kPhone?pitch-7.f:35.f;
+    const float navTop=kPhone?394.f:402.f, navBottom=kPhone?440.f:430.f;
+    const float backRight=kPhone?150.f:112.f, prevLeft=kPhone?356.f:420.f, prevRight=kPhone?482.f:508.f,
+                nextLeft=kPhone?490.f:514.f;
     auto reveal=[&] {
         f.extrasRow[col]=std::clamp(f.extrasRow[col],0,std::max(0,size-1));
         if(f.extrasRow[col]<f.extrasTop[col])f.extrasTop[col]=f.extrasRow[col];
@@ -489,18 +496,19 @@ void ExtrasPage(World::Impl& w) {
         f.extrasAimX[p]=in.x;f.extrasAimY[p]=in.y;
         shot|=in.fired;
         if(!moved&&!in.fired)continue;
-        if(Hit(in,24,402,112,430)){f.extrasControl=4;if(in.fired)action=4;}
-        if(Hit(in,420,402,508,430)){f.extrasControl=5;if(in.fired)action=5;}
-        if(Hit(in,514,402,616,430)){f.extrasControl=6;if(in.fired)action=6;}
+        if(Hit(in,24,navTop,backRight,navBottom)){f.extrasControl=4;if(in.fired)action=4;}
+        if(Hit(in,prevLeft,navTop,prevRight,navBottom)){f.extrasControl=5;if(in.fired)action=5;}
+        if(Hit(in,nextLeft,navTop,616,navBottom)){f.extrasControl=6;if(in.fired)action=6;}
         for(int row=0;row<visible&&f.extrasTop[col]+row<size;++row) {
-            const float y=139+row*pitch;
+            const float y=listTop+row*pitch;
             if(!Hit(in,24,y,616,y+pitch-2))continue;
             f.extrasRow[col]=f.extrasTop[col]+row;f.extrasControl=0;
-            if(!col&&in.x>=372) {
-                if(in.x<448&&in.y>=y+8&&in.y<y+35)f.extrasControl=1;
-                else if(in.x>=456&&in.x<532&&in.y>=y+8&&in.y<y+35)f.extrasControl=2;
-                else if(in.x>=540&&in.x<616&&in.y>=y+8&&in.y<y+35)f.extrasControl=3;
-                else continue;
+            if(!col&&in.x>=playLeft) {
+                int button=0;
+                for(int b=0;b<3;++b)
+                    if(Hit(in,playLeft+b*playStep,y+playTop,playLeft+b*playStep+playWidth,y+playBottom))button=b+1;
+                if(!button)continue;
+                f.extrasControl=button;
             }
             if(in.fired)action=f.extrasControl;
         }
@@ -541,30 +549,33 @@ void ExtrasPage(World::Impl& w) {
         }
     }
     reveal();
-    w.hud.menuScrollHints.push_back({24,139,616,139+visible*pitch-2,
+    w.hud.menuScrollHints.push_back({24,listTop,616,listTop+visible*pitch-2,
                                      f.extrasTop[col]>0,f.extrasTop[col]+visible<size});
-    Text(w,24,64,col?"SOUND EFFECTS":"MUSIC PLAYER",1.2f);
+    Text(w,24,kPhone?66.f:64.f,col?"SOUND EFFECTS":"MUSIC PLAYER",1.25f);
     Text(w,24,109,col?"EFFECTS + VOICE RECORDINGS":"THE COMPLETE SOUNDTRACK",.55f,0xFFB9AA91);
-    Text(w,516,115,std::to_string(size)+(col?" FILES":" TRACKS"),.4f,0xFFB9AA91);
+    Text(w,516,115,std::to_string(size)+(col?(kPhone?" ARQUIVOS":" FILES"):(kPhone?" FAIXAS":" TRACKS")),kPhone?.55f:.4f,0xFFB9AA91);
     Panel(w,24,132,616,133,0xFF726B58);
-    if(records.empty())Text(w,32,150,"NO RECORDINGS FOUND",.62f);
+    if(records.empty())Text(w,32,150,"NO RECORDINGS FOUND",kPhone?.75f:.62f);
     for(int row=0;row<visible&&f.extrasTop[col]+row<size;++row) {
         const int index=f.extrasTop[col]+row;
-        const float y=139+row*pitch;
+        const float y=listTop+row*pitch;
         const bool selected=f.extrasRow[col]==index;
         Panel(w,24,y,616,y+pitch-2,selected?0xCC8F2026:0x75101315);
         if(selected)Panel(w,24,y,27,y+pitch-2,0xFFF0DBBD);
-        Text(w,32,y+(col?4:12),records[index].name,col?.53f:.55f);
+        Text(w,32,y+(kPhone?(col?7:13):(col?4:12)),PhoneText(records[index].name),kPhone?.75f:(col?.53f:.55f));
         if(!col) {
-            const char* labels[]={"PLAY","PAUSE","RESET"};
+            const char* labels[]={kPhone?"TOCAR":"PLAY",kPhone?"PAUSAR":"PAUSE",kPhone?"ZERAR":"RESET"};
             for(int b=0;b<3;++b)
-                Button(w,372+b*84.f,y+8,448+b*84.f,y+35,labels[b],selected&&f.extrasControl==b+1,.43f);
+                Button(w,playLeft+b*playStep,y+playTop,playLeft+b*playStep+playWidth,y+playBottom,labels[b],
+                       selected&&f.extrasControl==b+1,kPhone?.6f:.43f);
         }
     }
-    Button(w,24,402,112,430,"BACK",f.extrasControl==4,.55f);
-    Text(w,138,410,std::to_string(size?f.extrasRow[col]+1:0)+" / "+std::to_string(size),.44f,0xFFB9AA91);
-    Button(w,420,402,508,430,"< PREV",f.extrasControl==5,.42f);
-    Button(w,514,402,616,430,"NEXT >",f.extrasControl==6,.42f);
+    Button(w,24,navTop,backRight,navBottom,"BACK",f.extrasControl==4,kPhone?.9f:.55f);
+    Text(w,kPhone?180.f:138.f,kPhone?408.f:410.f,std::to_string(size?f.extrasRow[col]+1:0)+" / "+std::to_string(size),
+         kPhone?.65f:.44f,0xFFB9AA91);
+    Button(w,prevLeft,navTop,prevRight,navBottom,"< PREV",f.extrasControl==5,kPhone?.75f:.42f);
+    Button(w,nextLeft,navTop,616,navBottom,"NEXT >",f.extrasControl==6,kPhone?.75f:.42f);
+    if(kPhone)return;  // no keyboard hints on a phone
     Text(w,24,448,"ARROWS / WHEEL BROWSE   ENTER / SHOOT PLAY   ESC / RELOAD BACK",.43f,0xFFB2B3AB);
     Text(w,24,465,col?"EACH RECORDING PLAYS ONCE":"PLAY RESUMES   NAME RESTARTS   RESET REWINDS + STOPS   EACH TRACK PLAYS ONCE",.35f,0xFFB9AA91);
 }

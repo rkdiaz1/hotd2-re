@@ -1,3 +1,4 @@
+#include "game/platform_features.h"
 #include "controller_menu.h"
 
 #include <algorithm>
@@ -14,12 +15,17 @@ float ValueScale(const std::string& text) {
     return text.empty() ? .52f : std::min(.52f, 280.f / (16.f * float(text.size())));
 }
 bool Adjustable(int row) { return row >= ControllerMenu::kPlayer && row <= ControllerMenu::kPause; }
+// Phones: the options page's row geometry, with Back as a wide button.
+float PhoneTop(int row) { return row == ControllerMenu::kBack ? 422.f : 80.f + 40.f * row; }
+float PhoneHeight(int row) { return row == ControllerMenu::kBack ? 52.f : 36.f; }
 }
 
 int ControllerMenu::RowAt(float x, float y) {
     if (x < 24 || x >= 616) return -1;
     for (int row = 0; row < kRowCount; ++row)
-        if (y >= RowY(row) + 8 && y < RowY(row) + 35) return row;
+        if (game::kPhone ? y >= PhoneTop(row) && y < PhoneTop(row) + PhoneHeight(row)
+                         : y >= RowY(row) + 8 && y < RowY(row) + 35)
+            return row;
     return -1;
 }
 
@@ -107,6 +113,31 @@ void ControllerMenu::Sprites(const game::ExeImage& exe, const input::GamepadGuns
 
 void ControllerMenu::ModernHud(const input::GamepadGuns& pads, game::WorldHud& hud) const {
     if (!open_) return;
+    if (game::kPhone) {
+        device_ui::Begin(hud, 11, "CONTROLLERS");
+        hud.menuText.front().scale = 1.25f;
+        hud.nightShiftRow = cursor_;
+        for (int row = 0; row < kRowCount; ++row) {
+            const float top = PhoneTop(row);
+            const uint32_t fill = row == cursor_ ? 0xCC8F2026u : 0x60333A3Cu;
+            if (row == kBack) {
+                hud.menuPanels.push_back({160, top, 480, top + PhoneHeight(row), fill});
+                device_ui::Text(hud, 276, top + 14, "BACK", .9f);
+                continue;
+            }
+            hud.menuPanels.push_back({26, top - 2, 614, top + PhoneHeight(row) - 1, fill});
+            device_ui::Text(hud, 34, top + 6, kLabels[row], .75f);
+            const auto value = Value(pads, row);
+            device_ui::Text(hud, kValueX, top + 6, value, std::min(.75f, ValueScale(value) * 1.4f));
+            if (Adjustable(row)) {
+                device_ui::Text(hud, kValueX - 26, top + 6, "<", .75f);
+                device_ui::Text(hud, 596, top + 6, ">", .75f);
+            }
+        }
+        device_ui::Text(hud, 34, 366, Status(pads), .55f, device_ui::kMuted);
+        device_ui::Text(hud, 34, 390, notice_, .5f, device_ui::kMuted);
+        return;
+    }
     device_ui::Begin(hud, 11, "CONTROLLERS", "PER-PLAYER AIM / GAMEPLAY BUTTONS");
     hud.nightShiftRow = cursor_;
     for (int row = 0; row < kRowCount; ++row) {

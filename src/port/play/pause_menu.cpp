@@ -1,3 +1,4 @@
+#include "game/platform_features.h"
 #include "port/play/pause_menu.h"
 
 #include <algorithm>
@@ -274,13 +275,13 @@ int PauseMenu::ConfirmAt(float px, float py) {
     return -1;
 }
 
-float PauseMenu::ModernRowTop(int row) { return 152.f + 56.f * row; }
+float PauseMenu::ModernRowTop(int row) { return game::kPhone ? 130.f + 52.f * row : 152.f + 56.f * row; }
 
 int PauseMenu::ModernRowAt(float px, float py) {
     if (px < kModernRowLeft || px >= kModernRowRight) return -1;
     for (int row = 0; row < kRowCount; ++row) {
         const float top = ModernRowTop(row);
-        if (py >= top - 1 && py < top + 40) return row;
+        if (py >= top - 1 && py < top + (game::kPhone ? 45 : 40)) return row;
     }
     return -1;
 }
@@ -407,6 +408,29 @@ void PauseMenu::ModernHud(int pausePlayer, const Settings& s, game::WorldHud& hu
     auto text = [&](float x, float y, const std::string& value, float scale, uint32_t color = 0xFFECE7DC) {
         hud.menuText.push_back({x, y, value, scale, color});
     };
+    if (game::kPhone) {  // the options page's look: full screen, big heading and rows, no "paused by" line
+        hud.menuPanels = {{0, 0, 640, 480, 0xEC090D10}, {26, 65, 614, 67, 0xFF92272D}};
+        text(26, 20, "PAUSED", 1.25f);
+        if (confirm_) {
+            text(34, 150, "RETURN TO MAIN MENU?", .9f);
+            text(34, 205, "End this run and return to the main menu?", .75f);
+            for (int choice = 0; choice < 2; ++choice) {
+                const bool yes = choice == 1;
+                const float left = yes ? kModernReturnLeft : kModernCancelLeft;
+                const float right = yes ? kModernReturnRight : kModernCancelRight;
+                hud.menuPanels.push_back({left, kModernConfirmTop, right, kModernConfirmBottom,
+                                          yes == confirmYes_ ? 0xFF8F2026u : 0xE6333A3Cu});
+                text(left + 22, kModernConfirmTop + 9, yes ? "RETURN" : "CANCEL", .75f);
+            }
+            return;
+        }
+        for (int row = 0; row < kRowCount; ++row) {
+            const float top = ModernRowTop(row);
+            hud.menuPanels.push_back({26, top - 2, 614, top + 43, row == cursor_ ? 0xCC8F2026u : 0x60333A3Cu});
+            text(34, top + 10, kLabels[row], .75f);
+        }
+        return;
+    }
     text(112, 66, "PAUSED", 1.05f);
     const std::string player = pausePlayer == 1 ? "PLAYER 2" : "PLAYER 1";
     text(112, 103, (networkRoom_ ? "ONLINE CO-OP / PAUSED BY " : "PAUSED BY ") + player, .4f, 0xFFC1BAAC);
