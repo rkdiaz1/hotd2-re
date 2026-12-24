@@ -1866,6 +1866,7 @@ int main(int argc, char** argv) {
 
     // The menu scenery has its own sound channels: gameplay and Extras commands must never stop or replace them.
     std::unique_ptr<port::AudioOutput> attractionBackend;
+    [[maybe_unused]] int audioRetry = 0;  // phones: frames until the next try at reopening the audio
     std::unique_ptr<game::SoundDriver> attractionDriver;
     if (sndDriver && activeNightShift) {
         attractionBackend = plat.CreateAudio(common.audio, dir, &err);
@@ -4532,10 +4533,15 @@ int main(int argc, char** argv) {
             const bool cutscene = !page && world.PortCutsceneSkippable();
             world.SetPortAutoReload(volumes.display.autoReload);
             world.SetPortBigHead(volumes.display.bigHead);
-            if (plat.TakeResumed()) {  // the system may have dropped the audio stream while the app was away
+            // The system may drop the audio stream while the app is away: open it again, and keep trying while
+            // the system is not ready to give it back.
+            if (plat.TakeResumed()) {
                 for (auto* out : {sndBackend.get(), attractionBackend.get()}) if (out) out->Suspend();
-                for (auto* out : {sndBackend.get(), attractionBackend.get()}) if (out) out->Restore();
+                audioRetry = 1;
             }
+            if (audioRetry && --audioRetry == 0)
+                for (auto* out : {sndBackend.get(), attractionBackend.get()})
+                    if (out && !out->Restore()) audioRetry = 30;
             plat.SetTouchState(page, match, !volumes.display.autoReload, cutscene);
             if (plat.TakeTouchLongPress() && cutscene) world.PortSkipCutscene();
         }

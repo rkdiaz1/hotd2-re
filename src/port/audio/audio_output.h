@@ -22,7 +22,7 @@ public:
     // Close the system device and open it again, keeping every channel and its position. Phones may drop the stream of
     // an app left in the background. Suspend every output before restoring any, or the shared device stays open.
     virtual void Suspend() {}
-    virtual void Restore() {}
+    virtual bool Restore() { return true; }  // false: the device could not be opened yet, call again later
     void SetTypingReference(const game::TypingReference* reference) { typing_ = reference; }
     void SetNaomiAudio(const NaomiAudio* audio) { naomi_ = audio; }
 

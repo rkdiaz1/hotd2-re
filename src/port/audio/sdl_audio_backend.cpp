@@ -21,7 +21,7 @@ public:
     bool Init(const std::string& gameDir) override;
     void Shutdown();
     void Suspend() override;
-    void Restore() override;
+    bool Restore() override;
 
     bool Open(int ch, const std::string& path, bool streamed) override;
     bool Duplicate(int src, int dst) override;
@@ -94,13 +94,14 @@ void SdlAudioBackend::Suspend() {
     master_ = 0;
 }
 
-void SdlAudioBackend::Restore() {
-    if (!init_ || master_) return;
+bool SdlAudioBackend::Restore() {
+    if (!init_ || master_) return true;
     const SDL_AudioSpec spec = { SDL_AUDIO_F32, 2, 44100 };
     master_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
-    if (!master_) return;
+    if (!master_) return false;
     for (Channel& c : ch_)
         if (c.pcm && CreateStream(c) && c.running) SDL_ResumeAudioStreamDevice(c.stream);
+    return true;
 }
 
 void SDLCALL SdlAudioBackend::Feed(void* user, SDL_AudioStream* stream, int additional, int) {

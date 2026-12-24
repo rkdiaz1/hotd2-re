@@ -15,6 +15,8 @@ extern "C" JNIEXPORT void JNICALL Java_org_hotd2re_android_GameActivity_nativeSe
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <atomic>
+#include <utility>
 #include <cstdio>
 #include <cstring>
 
@@ -263,7 +265,12 @@ struct Platform::Impl {
     }
     // Application activation (Event::Type::Focus): the last state reported, and the state the platform saw last.
     bool activeReported = true, activeNow = true;
-    bool resumed = false;  // back from the background (TakeResumed)
+    // Back from the background (TakeResumed). SDL never queues its application events: only a watcher sees them.
+    std::atomic<bool> resumed{false};
+    static bool SDLCALL AppEventWatch(void* user, SDL_Event* ev) {
+        if (ev->type == SDL_EVENT_DID_ENTER_FOREGROUND) static_cast<Impl*>(user)->resumed = true;
+        return true;
+    }
 #ifdef _WIN32
     HWND hwnd = nullptr;
     input::RawInputGuns raw;
@@ -334,6 +341,7 @@ Platform::~Platform() {
     if (impl_->gamepadEvents) ReleaseGamepadEvents();
     if (impl_->cursor) SDL_DestroyCursor(impl_->cursor);
     if (impl_->window) SDL_DestroyWindow(impl_->window);
+    if (impl_->sdlVideo) SDL_RemoveEventWatch(&Impl::AppEventWatch, impl_.get());
     if (impl_->sdlVideo) SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
 }
 
@@ -365,6 +373,7 @@ bool Platform::Init(const Options& o, std::string* error) {
         return false;
     }
     m.sdlVideo = true;
+    SDL_AddEventWatch(&Impl::AppEventWatch, &m);
 #ifdef __ANDROID__
     const SDL_WindowFlags deviceFlags = SDL_WINDOW_FULLSCREEN;  // hide the status and navigation bars
 #else
@@ -511,9 +520,6 @@ bool Platform::PollEvent(Event* e) {
             if (focusChange()) return true;
             continue;
 #endif
-        case SDL_EVENT_DID_ENTER_FOREGROUND:
-            m.resumed = true;
-            continue;
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             e->type = Event::Type::Quit;
@@ -769,7 +775,7 @@ void Platform::EditTouchButtons() {
     SDL_SendAndroidMessage(0x8001, 0);
 #endif
 }
-bool Platform::TakeResumed() { return std::exchange(impl_->resumed, false); }
+bool Platform::TakeResumed() { return impl_->resumed.exchange(false); }
 bool Platform::TakeTouchLongPress() { return impl_->touch.TakeLongPress(); }
 float Platform::TakeTouchDrag() { return impl_->touch.TakeDrag(); }
 int Platform::TakeTouchSwipe() { return impl_->touch.TakeSwipe(); }
