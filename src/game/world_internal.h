@@ -629,6 +629,7 @@ struct World::Impl : public EventHost, public CrtRand::Observer {
     void PlayerTrigger(Task& t);             // 0x00414940
     bool portAutoReload = false;             // phones (World::SetPortAutoReload)
     int autoReloadWait[2] = {};
+    bool AutoReloadDue(int p);               // once per trigger frame, from either trigger task
     void PlayerReload(int p);                // 0x00414B30
     void PlayerSetState(Task& t, int state, bool setFn);  // 0x00415080
     bool PlayerStartCheck(Task& t, int newState);         // 0x00414FC0

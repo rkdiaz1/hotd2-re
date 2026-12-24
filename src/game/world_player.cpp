@@ -940,6 +940,16 @@ void World::Impl::RailPlayersFromBodies() {
 }
 
 // Player_Trigger 0x00414940 (+ Player_UpdateAim 0x00415710)
+bool World::Impl::AutoReloadDue(int p) {
+    if (!portAutoReload || !canShoot || player[p].ammo != 0 || gameMode != 6 || demoFlag == 1) {
+        autoReloadWait[p] = 0;
+        return false;
+    }
+    if (++autoReloadWait[p] < 15) return false;  // a quarter of a second after the last shot
+    autoReloadWait[p] = 0;
+    return true;
+}
+
 void World::Impl::PlayerTrigger(Task& t) {
     PlayerTask& pt = t.As<PlayerTask>();
     const int p = pt.index;
@@ -957,13 +967,7 @@ void World::Impl::PlayerTrigger(Task& t) {
     P.pending = 0;
     P.aim[0] = static_cast<float>(P.gun.x);
     P.aim[1] = static_cast<float>(P.gun.y);
-    if (portAutoReload && canShoot && P.ammo == 0 && gameMode == 6 && demoFlag != 1) {
-        if (++autoReloadWait[p] >= 15) {  // a quarter of a second after the last shot
-            PlayerReload(p);
-            autoReloadWait[p] = 0;
-        }
-    } else
-        autoReloadWait[p] = 0;
+    if (AutoReloadDue(p)) PlayerReload(p);
     if (P.gun.fired) {
         if (P.gun.valid == 0 || P.ammo == 0) {
             // off-screen shot of a gun with a partly empty magazine: reload

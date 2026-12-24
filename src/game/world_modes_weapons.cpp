@@ -166,6 +166,7 @@ void SpecialTrigger(World::Impl& w, Task& t) {
     it.b10[3] = static_cast<uint8_t>(was - 1);
     if (static_cast<int8_t>(was - 1) < 1) it.b10[3] = 0;
     const int8_t magazine = static_cast<int8_t>(it.b8[0]);
+    if (w.AutoReloadDue(p)) SpecialReload(w, p);  // Original / Randomizer / Horde weapons
     bool fire = !(0 < static_cast<int8_t>(it.b10[3]) || (P.gun.fired == 0 && it.b10[1] != 1));
     if (fire && (P.gun.valid == 0 || P.ammo == 0)) {
         if (P.inputKind == 1 && P.gun.valid == 0 && P.ammo != magazine) SpecialReload(w, p);
