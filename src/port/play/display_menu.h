@@ -47,6 +47,7 @@ struct DisplaySettings {
     int frameCap = 60;  // presentation only: 0,30,60,120,144,165,240. Simulation remains 60 Hz.
     int monitor = 0;    // 0 current display, otherwise one-based enumerated monitor; missing displays fall back safely
     bool statistics = false;
+    bool autoReload = false;  // phones: reload by itself when the magazine is empty
     bool nightShift = true;
     int menuOpacity = 65;  // 25..100 percent strength of menu backgrounds; text remains fully readable
     bool showCrosshairs = true;  // local gameplay sights for both players; menu/calibration pointers stay visible
@@ -237,6 +238,8 @@ class DisplayMenu {
         kControllers,
         kFeedback,
         kGraphicsMode,
+        kTouchButtons,
+        kAutoReload,
         kRowCount
     };
 
@@ -250,7 +253,7 @@ class DisplayMenu {
         std::string username;
         bool operator==(const OptionValues&) const = default;
     };
-    enum class DeviceAction { None, Lightguns, WiiRemotes, Controllers, Feedback };
+    enum class DeviceAction { None, Lightguns, WiiRemotes, Controllers, Feedback, TouchButtons };
     void SetOptionValues(const OptionValues& values);
     void SetGraphicsMode(bool naomi);
     const OptionValues& OptionValuesState() const { return optionValues_; }

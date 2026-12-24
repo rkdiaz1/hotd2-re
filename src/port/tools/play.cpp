@@ -1131,6 +1131,10 @@ int main(int argc, char** argv) {
 #endif
     }
     if (bloodOverrideGiven) volumes.display.EffectiveBloodColor() = bloodOverride;
+    if (game::kPhone) {  // the picture always fills the screen (no such settings in the menu)
+        volumes.display.viewport = 4;
+        volumes.display.stretch = volumes.display.integerScale = false;
+    }
     assets.SetBloodColor(volumes.display.EffectiveBloodColor());
     if (!def.Load(scenePath, &err) || !scene.Init(assets, def, &err)) {
         fprintf(stderr, "%s\n", err.c_str());
@@ -2850,6 +2854,7 @@ int main(int argc, char** argv) {
                         !volumes.Save(settingsPath))
                         menu.Display().SetStatus("Could not save local options - check folder access.");
                     const auto deviceAction = menu.Display().TakeDeviceAction();
+                    if (deviceAction == play::DisplayMenu::DeviceAction::TouchButtons) plat.EditTouchButtons();
                     if (deviceAction == play::DisplayMenu::DeviceAction::Controllers) {
                         controllerPage.Open();
                         wii.BeginFrame();
@@ -3062,6 +3067,7 @@ int main(int argc, char** argv) {
                 if ((closed || volumes != before) && !volumes.Save(settingsPath))
                     optionsPage.SetStatus("Could not save local options - check folder access.");
                 const auto deviceAction = optionsPage.TakeDeviceAction();
+                if (deviceAction == play::DisplayMenu::DeviceAction::TouchButtons) plat.EditTouchButtons();
                 if (deviceAction == play::DisplayMenu::DeviceAction::Controllers) {
                     controllerPage.Open();
                     wii.BeginFrame();
@@ -3125,6 +3131,10 @@ int main(int argc, char** argv) {
                         if (inGame && !menuWasOpen && !pageWasOpen) in[p] = play::AspectedWorldInput(in[p], ps.x, ps.y, viewportAspect);
                         in[p].held |= keys | (ps.gamepad ? 0 : play::WorldKeyboardBits(ps.menuHeld, inGame, activePlayer));
                         in[p].pressed |= keysPressed | (ps.gamepad ? 0 : play::WorldKeyboardBits(ps.menuPressed, inGame, activePlayer));
+                    }
+                    if (game::kPhone && world.Hud().nightShiftPage >= 0 && in[p].offscreen && !(ps.pressed & input::kReload)) {
+                        in[p].pressed &= ~0xCu;  // beside the 4:3 menus: not a press of the highlighted row
+                        in[p].offscreen = false;
                     }
                     if (menuWasOpen) {  // the pause menu took this frame's input (the world ignores all but start while paused)
                         in[p].held = in[p].pressed = 0;
@@ -4490,8 +4500,10 @@ int main(int argc, char** argv) {
             std::vector<game::SpriteDef> stats;
             const float scoreSpace = scoreDisplay.Enabled() && world.GameMode() == 6 ? 24.0f : 0.0f;
             game::MenuTextScaled(assets.Exe(), 12, 10 + scoreSpace, perfLabel, 0, .5f, stats);
-            game::MenuTextScaled(assets.Exe(), 12, 27 + scoreSpace, perfDetail, 0, .42f, stats);
-            game::MenuTextScaled(assets.Exe(), 12, 43 + scoreSpace, netStalled ? "NETWORK WAIT" : perfVendor, 0, .42f, stats);
+            if (!game::kPhone) {
+                game::MenuTextScaled(assets.Exe(), 12, 27 + scoreSpace, perfDetail, 0, .42f, stats);
+                game::MenuTextScaled(assets.Exe(), 12, 43 + scoreSpace, netStalled ? "NETWORK WAIT" : perfVendor, 0, .42f, stats);
+            }
             for (auto& s : stats) {
                 s.flags |= 0x700;
                 s.depth = .00001f;
@@ -4513,10 +4525,14 @@ int main(int argc, char** argv) {
         if (!updatePrompt.IsOpen()) play::AppendMenuGameFade(world.Hud(),sprites);
         if (!headless) presentMapping();  // the window may have been resized / toggled; the settings may have changed
         if (game::kPhone) {
-            const bool page = optionsPage.IsOpen() || (menu.IsOpen() && menu.DisplayOpen());
+            // Every menu takes touch gestures (tap on release, hold to read without choosing).
+            const bool page = optionsPage.IsOpen() || menu.IsOpen() || world.Hud().nightShiftPage >= 0;
             const bool match = world.GameMode() == 6 && world.Hud().nightShiftPage < 0 && world.Hud().player[0].state == 5 &&
                                !menu.IsOpen() && !optionsPage.IsOpen() && !usernamePrompt.IsOpen() && !modelGallery.IsOpen();
-            plat.SetTouchState(page, match);
+            const bool cutscene = !page && world.PortCutsceneSkippable();
+            world.SetPortAutoReload(volumes.display.autoReload);
+            plat.SetTouchState(page, match, !volumes.display.autoReload, cutscene);
+            if (plat.TakeTouchLongPress() && cutscene) world.PortSkipCutscene();
         }
         const bool outputResolutionMenu = !previewHidden &&
             (world.PortTypingActive() || menu.IsOpen() || optionsPage.IsOpen() || feedbackPage.IsOpen() || controllerPage.IsOpen() || lightgunPage.IsOpen() || wiiPage.IsOpen() || modelGallery.IsOpen() || usernamePrompt.IsOpen() || updatePrompt.IsOpen() ||
@@ -4696,8 +4712,11 @@ int main(int argc, char** argv) {
             const double elapsed = delivered - perfStart;
             if (elapsed >= .5) {
                 char label[180];
-                snprintf(label, sizeof(label), "Game %.1f Hz / Render %.1f FPS", std::max(0, world.Frame() - perfWorldFrame) / elapsed,
-                         perfFrames / elapsed);
+                if (game::kPhone)
+                    snprintf(label, sizeof(label), "%.0f FPS", perfFrames / elapsed);
+                else
+                    snprintf(label, sizeof(label), "Game %.1f Hz / Render %.1f FPS",
+                             std::max(0, world.Frame() - perfWorldFrame) / elapsed, perfFrames / elapsed);
                 perfLabel = label;
                 char gpuText[40];
                 if (latestGpuMs > 0)

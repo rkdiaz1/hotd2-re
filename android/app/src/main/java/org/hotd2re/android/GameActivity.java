@@ -1,54 +1,282 @@
 package org.hotd2re.android;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
 import org.libsdl.app.SDLActivity;
 
+import java.util.function.IntConsumer;
+
 public class GameActivity extends SDLActivity {
-    private View pause, reload;
+    private static final int EDIT_BUTTONS = COMMAND_USER + 1;
+    private static final int PAUSE = 0, RELOAD = 1;
+
+    private final View[] buttons = new View[2];
+    private ButtonEditor editor;
+
+    /** Reported to the touch input: the reload button's centre (fractions of the window) and side (window heights). */
+    private native void nativeSetReload(float x, float y, float side);
+
+    /** One button's placement: centre as fractions of the screen, size factor, opacity. */
+    private static final class Place {
+        float x, y, scale, alpha;
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (mLayout == null) return;  // SDL failed to load and is showing its own error
-        // Picture only: touches pass through to the game, which treats the icon's square as reload.
-        reload = new ReloadIcon(this);
-        mLayout.addView(reload, new RelativeLayout.LayoutParams(-1, -1));
+        // The reload icon is a picture only: touches pass through to the game, which treats its square as reload.
+        buttons[PAUSE] = new PauseButton(this, true);
+        buttons[RELOAD] = new ReloadIcon(this);
+        mLayout.addView(buttons[RELOAD], new RelativeLayout.LayoutParams(1, 1));
+        mLayout.addView(buttons[PAUSE], new RelativeLayout.LayoutParams(1, 1));
+        mLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) v.post(this::applyLayout);
+        });
+        showButtons(0);
+    }
+
+    /** bits: 1 the pause button, 2 the reload button (hidden with auto reload). */
+    private void showButtons(int bits) {
+        for (int which = 0; which < buttons.length; ++which)
+            if (buttons[which] != null) buttons[which].setVisibility((bits & (1 << which)) != 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private Place defaults(int which, int width, int height) {
+        Place place = new Place();
         float dp = getResources().getDisplayMetrics().density;
-        RelativeLayout.LayoutParams top = new RelativeLayout.LayoutParams((int) (56 * dp), (int) (44 * dp));
-        top.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        top.addRule(RelativeLayout.CENTER_HORIZONTAL);
-        top.topMargin = (int) (6 * dp);
-        pause = new PauseButton(this);
-        mLayout.addView(pause, top);
-        showButtons(false);
+        place.scale = 1;
+        if (which == PAUSE) {
+            place.x = 0.5f;
+            place.y = 28 * dp / height;
+            place.alpha = 0.35f;
+        } else {  // left of the ammunition, a little above the bottom
+            float side = height * 0.2f;
+            place.x = Math.max(side / 2, (width - height * 4f / 3) / 2 - side * 0.45f) / width;
+            place.y = 0.82f;
+            place.alpha = 0.9f;
+        }
+        return place;
     }
 
-    private void showButtons(boolean show) {
-        if (pause == null) return;
-        pause.setVisibility(show ? View.VISIBLE : View.GONE);
-        reload.setVisibility(show ? View.VISIBLE : View.GONE);
+    private Place load(int which, int width, int height) {
+        SharedPreferences prefs = getSharedPreferences("buttons", MODE_PRIVATE);
+        Place place = defaults(which, width, height);
+        place.x = prefs.getFloat("x" + which, place.x);
+        place.y = prefs.getFloat("y" + which, place.y);
+        place.scale = prefs.getFloat("scale" + which, place.scale);
+        place.alpha = prefs.getFloat("alpha" + which, place.alpha);
+        return place;
     }
 
-    /** The game reports when a match is on screen (Platform::SetTouchState). */
+    private int[] size(int which, float scale, int height) {
+        float dp = getResources().getDisplayMetrics().density;
+        if (which == PAUSE) return new int[] { Math.round(56 * dp * scale), Math.round(44 * dp * scale) };
+        int side = Math.round(height * 0.2f * scale);
+        return new int[] { side, side };
+    }
+
+    private void place(View view, int which, Place at, int width, int height) {
+        int[] size = size(which, at.scale, height);
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(size[0], size[1]);
+        params.leftMargin = Math.round(at.x * width - size[0] / 2f);
+        params.topMargin = Math.round(at.y * height - size[1] / 2f);
+        // Negative far margins keep a button at the edge from being squeezed.
+        params.rightMargin = -size[0];
+        params.bottomMargin = -size[1];
+        view.setLayoutParams(params);
+        view.setAlpha(at.alpha);
+    }
+
+    private void applyLayout() {
+        int width = mLayout.getWidth(), height = mLayout.getHeight();
+        if (width == 0 || height == 0) return;
+        for (int which = 0; which < buttons.length; ++which)
+            place(buttons[which], which, load(which, width, height), width, height);
+        Place reload = load(RELOAD, width, height);
+        nativeSetReload(reload.x, reload.y, 0.2f * reload.scale);
+    }
+
+    /** The game reports when a match is on screen, or asks for the button editor (Platform). */
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
-        if (command != COMMAND_USER) return false;
-        showButtons(param instanceof Integer && (Integer) param != 0);
-        return true;
+        if (command == COMMAND_USER) {
+            showButtons(param instanceof Integer ? (Integer) param : 0);
+            return true;
+        }
+        if (command == EDIT_BUTTONS) {
+            if (editor == null && mLayout.getWidth() > 0) {
+                editor = new ButtonEditor(mLayout.getWidth(), mLayout.getHeight());
+                mLayout.addView(editor, new RelativeLayout.LayoutParams(-1, -1));
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void closeEditor() {
+        mLayout.removeView(editor);
+        editor = null;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (editor != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) closeEditor();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /** Drag a button to move it; the sliders set the selected one's size and opacity. */
+    private final class ButtonEditor extends RelativeLayout {
+        private final int width, height;
+        private final Place[] draft = new Place[2];
+        private final View[] copies = new View[2];
+        private final TextView title;
+        private final SeekBar sizeBar, alphaBar;
+        private int selected = RELOAD;
+        private float grabX, grabY;
+
+        ButtonEditor(int width, int height) {
+            super(GameActivity.this);
+            this.width = width;
+            this.height = height;
+            setBackgroundColor(0xC0000000);
+            setClickable(true);  // nothing reaches the game underneath
+
+            float dp = getResources().getDisplayMetrics().density;
+            LinearLayout panel = new LinearLayout(getContext());
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setBackgroundColor(0xF0141A1E);
+            int pad = (int) (12 * dp);
+            panel.setPadding(pad, pad, pad, pad);
+            title = label("");
+            panel.addView(title);
+            panel.addView(label("Tamanho"));
+            sizeBar = bar(150, progress -> draft[selected].scale = 0.5f + progress / 100f);
+            panel.addView(sizeBar);
+            panel.addView(label("Opacidade"));
+            alphaBar = bar(90, progress -> draft[selected].alpha = 0.1f + progress / 100f);
+            panel.addView(alphaBar);
+            LinearLayout row = new LinearLayout(getContext());
+            row.setGravity(Gravity.CENTER);
+            row.addView(action("Salvar", this::save));
+            row.addView(action("Padr\u00e3o", this::reset));
+            row.addView(action("Cancelar", GameActivity.this::closeEditor));
+            panel.addView(row);
+            RelativeLayout.LayoutParams middle = new RelativeLayout.LayoutParams((int) (320 * dp), -2);
+            middle.addRule(CENTER_IN_PARENT);
+            addView(panel, middle);
+
+            for (int which = 0; which < 2; ++which) {
+                final int index = which;
+                draft[which] = load(which, width, height);
+                copies[which] = which == PAUSE ? new PauseButton(getContext(), false) : new ReloadIcon(getContext());
+                copies[which].setOnTouchListener((view, event) -> drag(index, event));
+                addView(copies[which], new RelativeLayout.LayoutParams(1, 1));
+                place(copies[which], which, draft[which], width, height);
+            }
+            select(RELOAD);
+        }
+
+        private TextView label(String text) {
+            TextView view = new TextView(getContext());
+            view.setText(text);
+            view.setTextColor(0xFFEDE9DF);
+            view.setGravity(Gravity.CENTER);
+            return view;
+        }
+
+        private Button action(String text, Runnable run) {
+            Button button = new Button(getContext());
+            button.setText(text);
+            button.setOnClickListener(v -> run.run());
+            return button;
+        }
+
+        private SeekBar bar(int max, IntConsumer change) {
+            SeekBar bar = new SeekBar(getContext());
+            bar.setMax(max);
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seek, int progress, boolean fromUser) {
+                    if (!fromUser) return;
+                    change.accept(progress);
+                    place(copies[selected], selected, draft[selected], width, height);
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seek) {}
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seek) {}
+            });
+            return bar;
+        }
+
+        private void select(int which) {
+            selected = which;
+            for (int i = 0; i < 2; ++i) copies[i].setBackgroundColor(i == which ? 0x60FFD24A : 0x30FFFFFF);
+            title.setText((which == PAUSE ? "Bot\u00e3o de pausa" : "Bot\u00e3o de reload") + " - arraste para mover");
+            sizeBar.setProgress(Math.round((draft[which].scale - 0.5f) * 100));
+            alphaBar.setProgress(Math.round((draft[which].alpha - 0.1f) * 100));
+        }
+
+        private boolean drag(int which, MotionEvent event) {
+            Place at = draft[which];
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                select(which);
+                grabX = event.getRawX() - at.x * width;
+                grabY = event.getRawY() - at.y * height;
+            } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                at.x = Math.max(0, Math.min(1, (event.getRawX() - grabX) / width));
+                at.y = Math.max(0, Math.min(1, (event.getRawY() - grabY) / height));
+                place(copies[which], which, at, width, height);
+            }
+            return true;
+        }
+
+        private void save() {
+            SharedPreferences.Editor edit = getSharedPreferences("buttons", MODE_PRIVATE).edit().clear();
+            for (int which = 0; which < 2; ++which) {
+                edit.putFloat("x" + which, draft[which].x).putFloat("y" + which, draft[which].y)
+                    .putFloat("scale" + which, draft[which].scale).putFloat("alpha" + which, draft[which].alpha);
+            }
+            edit.apply();
+            applyLayout();
+            closeEditor();
+        }
+
+        private void reset() {
+            for (int which = 0; which < 2; ++which) {
+                draft[which] = defaults(which, width, height);
+                place(copies[which], which, draft[which], width, height);
+            }
+            select(selected);
+        }
     }
 
     private static final class PauseButton extends View {
-        PauseButton(Context context) {
+        private final boolean live;  // false: the editor's preview
+
+        PauseButton(Context context, boolean live) {
             super(context);
+            this.live = live;
             setContentDescription("Pausar");
         }
 
@@ -56,7 +284,7 @@ public class GameActivity extends SDLActivity {
         protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
             Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bar.setColor(0x50EDE9DF);
+            bar.setColor(0xFFEDE9DF);  // the view's alpha sets the opacity
             for (float x : new float[] { 0.39f, 0.54f }) {
                 canvas.drawRoundRect(new RectF(w * x, h * 0.28f, w * (x + 0.07f), h * 0.72f), w * 0.02f, w * 0.02f, bar);
             }
@@ -64,7 +292,7 @@ public class GameActivity extends SDLActivity {
 
         @Override
         public boolean onTouchEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            if (live && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 // The same key as the phone's Back button, held for a few frames so the game sees it.
                 SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
                 postDelayed(() -> SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK), 100);
@@ -143,17 +371,14 @@ public class GameActivity extends SDLActivity {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            // The same square as TouchGuns::OnFingerDown.
-            float w = getWidth(), h = getHeight(), side = h * 0.2f;
-            float cx = Math.max(side / 2, (w - h * 4 / 3) / 2 - side * 0.45f), cy = h * 0.82f;
-            int cell = Math.max(1, (int) (side / ART.length));
-            int left = Math.round(cx - cell * ART.length / 2f), top = Math.round(cy - cell * ART.length / 2f);
+            int cell = Math.max(1, getWidth() / ART.length);
+            int left = (getWidth() - cell * ART.length) / 2, top = (getHeight() - cell * ART.length) / 2;
             Paint pixel = new Paint();
             for (int y = 0; y < ART.length; ++y) {
                 for (int x = 0; x < ART[y].length(); ++x) {
                     int rgb = color(ART[y].charAt(x));
                     if (rgb < 0) continue;
-                    pixel.setColor(0xE6000000 | rgb);
+                    pixel.setColor(0xFF000000 | rgb);
                     canvas.drawRect(left + x * cell, top + y * cell, left + (x + 1) * cell, top + (y + 1) * cell, pixel);
                 }
             }

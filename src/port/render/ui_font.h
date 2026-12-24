@@ -16,7 +16,7 @@ public:
 private:
     struct Face {
         RgbaImage image;
-        std::array<float, 95> advance{};
+        std::array<float, 224> advance{};  // code points 32..255
         int height = 64;
     };
     std::array<Face, 2> faces_;

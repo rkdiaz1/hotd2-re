@@ -1,3 +1,4 @@
+#include "game/phone_text.h"
 #include "game/platform_features.h"
 #include "game/world_nightshift.h"
 
@@ -221,6 +222,7 @@ void TypingOptionsPage(World::Impl& w) {
     if (buttons&0x10) f.nightShiftRow = (f.nightShiftRow+count-1)%count;
     if (buttons&0x20) f.nightShiftRow = (f.nightShiftRow+1)%count;
     bool confirm = (buttons&0xc) != 0;
+    if (kPhone) for (const auto& input : w.input) if (input.kind == 1 && input.fired) confirm = false;  // only a row confirms
     for (const auto& input : w.input) if (input.kind == 1) {
         const bool moved = input.x != f.nightShiftAimX || input.y != f.nightShiftAimY;
         f.nightShiftAimX = input.x; f.nightShiftAimY = input.y;
@@ -451,7 +453,7 @@ void ExtrasHub(World::Impl& w) {
     for(int row=0;row<4;++row)
         Button(w,24,top+row*pitch,322,top+row*pitch+height,names[row],f.extrasColumn==row,.87f);
     Text(w,350,195,"EXTRAS",.64f,0xFFBBAA91);
-    const std::string description=descriptions[std::clamp(f.extrasColumn,0,3)];
+    const std::string description=PhoneText(descriptions[std::clamp(f.extrasColumn,0,3)]);
     size_t start=0;int line=0;
     while(start<description.size()) {
         size_t end=std::min(start+23,description.size());
@@ -690,7 +692,7 @@ void NightShiftMenuFrame(World::Impl& w) {
     } else if(page==1) {
         const char* help[]={"THE ORIGINAL ARCADE CAMPAIGN","CAMPAIGN WITH ITEMS AND LOADOUTS","TEN AIM AND SURVIVAL CHALLENGES","TIME ATTACK AGAINST EACH BOSS","SURVIVE WAVES AND UPGRADE BETWEEN ROUNDS","A RANDOMIZED ORIGINAL MODE RUN","RETURN TO THE MAIN MENU"};
         Text(w,350,198,"SELECT MODE",.64f,0xFFBBAA91);
-        std::string description=help[std::clamp(f.nightShiftRow,0,int(std::size(help))-1)];
+        std::string description=PhoneText(help[std::clamp(f.nightShiftRow,0,int(std::size(help))-1)]);
         // Wrap at whole words within the right column, using the real menu font's advance.
         size_t start=0;int line=0;
         while(start<description.size()) {

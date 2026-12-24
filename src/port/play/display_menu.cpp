@@ -1,3 +1,4 @@
+#include "game/phone_text.h"
 #include "game/platform_features.h"
 #include "port/play/display_menu.h"
 
@@ -60,7 +61,7 @@ auto ImageChoices(const port::GraphicsOptions& g) {
     return std::make_tuple(g.msaa, g.anisotropy, g.textureFilter, g.postAA, g.temporalAA, g.outputResolutionHud, g.sharpening,
                            g.alphaToCoverage, g.downsample);
 }
-const char* const kPages[] = {"Display", "Graphics", "Gameplay", "Sound", "Devices", "CRT"};
+const char* const kPages[] = {"Display", "Graphics", "Gameplay", "Sound", game::kPhone ? "Controls" : "Devices", "CRT"};
 constexpr float kTabWidths[] = {83, 91, 92, 75, 90, 61};
 // Phones get taller rows, tabs and Back button: they are touched with a finger.
 constexpr bool kBig = game::kPhone;
@@ -131,7 +132,7 @@ int VolumeIndex(int row) {
 }
 bool IsAction(int row) {
     return row == DisplayMenu::kResetGraphics || row == DisplayMenu::kResetGameplay || row == DisplayMenu::kLightguns ||
-           row == DisplayMenu::kWiiRemotes || row == DisplayMenu::kControllers || row == DisplayMenu::kFeedback || row == DisplayMenu::kCalibration || row == DisplayMenu::kUsername;
+           row == DisplayMenu::kWiiRemotes || row == DisplayMenu::kControllers || row == DisplayMenu::kFeedback || row == DisplayMenu::kCalibration || row == DisplayMenu::kUsername || row == DisplayMenu::kTouchButtons;
 }
 const char* Help(int r) {
     switch (r) {
@@ -281,6 +282,8 @@ const char* Help(int r) {
             return "Set each controller's aim sensitivity, stick deadzone and gameplay buttons.";
         case DisplayMenu::kFeedback:
             return "Set native controller rumble and light-gun recoil separately for each local player.";
+        case DisplayMenu::kTouchButtons:
+            return "Move, resize and fade the on-screen pause and reload buttons.";
         default:
             return "Back returns to the previous menu.";
     }
@@ -313,10 +316,17 @@ const std::vector<int>& DisplayMenu::Rows(Page p, bool naomi, bool typing) {
                         case kPerPixel: case kSoftParticles: case kAmbientOcclusion: case kShadowMaps: case kBloom:
                         case kFog: case kReflections: case kCinematicFocus: case kColorGrade: case kStatistics:
                         case kDynamicResolution: case kGpuBudget: case kRenderInterpolation: case kCrosshairP2:
+                        case kViewport: case kAspect:  // the picture always fills the screen
                             return true;
                         default: return false;
                     }
                 });
+        if (game::kPhone) {  // the editor of the on-screen buttons
+            rows[kDisplay].insert(rows[kDisplay].end() - 2, kTouchButtons);  // above Reset All Graphics
+            rows[kDevices].insert(rows[kDevices].begin(), kTouchButtons);
+            rows[kDisplay].insert(rows[kDisplay].begin(), kStatistics);  // shows just the frame rate
+            rows[kGameplay].insert(rows[kGameplay].end() - 2, kAutoReload);  // above Reset Gameplay
+        }
         return true;
     }();
     (void)filteredForPhone;
@@ -510,7 +520,9 @@ const char* DisplayMenu::Label(int r) {
                                                  "Username",
                                                  "Controllers",
                                                  "Feedback",
-                                                 "Graphics Mode"};
+                                                 "Graphics Mode",
+                                                 "Screen Buttons",
+                                                 "Auto Reload"};
     return r >= 0 && r < kRowCount ? names[r] : "";
 }
 void DisplayMenu::ApplyPreset(DisplaySettings& d, int p, const port::GraphicsCapabilities* caps) {
@@ -645,6 +657,8 @@ std::string DisplayMenu::ValueText(const DisplaySettings& d, int r) {
             return OnOff(g.outputResolutionHud);
         case kCrosshairs:
             return OnOff(d.showCrosshairs);
+        case kAutoReload:
+            return OnOff(d.autoReload);
         case kBloom:
             return Strength(g.bloom);
         case kBrightness:
@@ -830,6 +844,9 @@ void DisplayMenu::Step(DisplaySettings& d, int r, int delta) {
         case kCrosshairs:
             if (delta % 2) d.showCrosshairs = !d.showCrosshairs;
             break;
+        case kAutoReload:
+            if (delta % 2) d.autoReload = !d.autoReload;
+            break;
         case kBloom:
             g.bloom = Wrap(std::max(g.bloom, g.crtGlow) + delta, 4);
             g.crtGlow = 0;
@@ -961,6 +978,7 @@ std::string DisplayMenu::ShownValue(const DisplaySettings& d, int row) const {
         case kWiiRemotes:
         case kControllers:
         case kFeedback: return "Open";
+        case kTouchButtons: return "Edit";
         case kResetGameplay:
         case kResetGraphics: return "Reset";
         default: break;
@@ -1106,7 +1124,10 @@ bool DisplayMenu::Update(const MenuInput& in, DisplaySettings& d, std::vector<ui
                     const bool nightShift = d.nightShift, crosshairs = d.showCrosshairs;
                     const auto blood = d.bloodColor;
                     const auto naomiBlood = d.naomiBloodColor;
+                    const bool autoReload = d.autoReload;
                     d = DisplaySettings{};
+                    d.autoReload = autoReload;
+                    if (kBig) d.viewport = 4;  // fills the screen
                     d.nightShift = nightShift;
                     d.bloodColor = blood;
                     d.naomiBloodColor = naomiBlood;
@@ -1232,10 +1253,11 @@ bool DisplayMenu::Update(const MenuInput& in, DisplaySettings& d, std::vector<ui
     }
     int delta = ((in.pressed & 0x80) ? 1 : 0) - ((in.pressed & 0x40) ? 1 : 0);
     if (under == cursor_ && cursor_ != kBack) delta += in.swipe;
-    if (cursor_ == kLightguns || cursor_ == kWiiRemotes || cursor_ == kControllers || cursor_ == kFeedback || cursor_ == kCalibration || cursor_ == kUsername) {
+    if (cursor_ == kLightguns || cursor_ == kWiiRemotes || cursor_ == kControllers || cursor_ == kFeedback || cursor_ == kCalibration || cursor_ == kUsername || cursor_ == kTouchButtons) {
         if ((in.pressed & 0xC) || (in.trigger && over)) {
             if (cursor_ == kCalibration) calibration_ = 0;
             else if (cursor_ == kUsername) usernameEdit_ = true;
+            else if (cursor_ == kTouchButtons) deviceAction_ = DeviceAction::TouchButtons;
             else deviceAction_ = cursor_ == kLightguns ? DeviceAction::Lightguns :
                                  cursor_ == kWiiRemotes ? DeviceAction::WiiRemotes :
                                  cursor_ == kControllers ? DeviceAction::Controllers : DeviceAction::Feedback;
@@ -1444,16 +1466,16 @@ void DisplayMenu::ModernHud(const DisplaySettings& d, game::WorldHud& hud) const
         const uint32_t color = disabled ? 0xFF797D79 : 0xFFECE7DC;
         if (kBig && row == kBack) {  // a wide button
             hud.menuPanels.push_back({160, top, 480, top + kBackHeight, row == cursor_ ? 0xFF8F2026u : 0xE6333A3Cu});
-            text(284, top + 14, "BACK", .9f);
+            text(276, top + 14, "BACK", .9f);
             continue;
         }
         if (row == cursor_) hud.menuPanels.push_back({26, top - 2, 614, top + kItemHeight - 1, 0xCC8F2026});
         else if (kBig) hud.menuPanels.push_back({26, top - 2, 614, top + kItemHeight - 1, 0x60333A3C});
         else hud.menuPanels.push_back({26, top + 23, 614, top + 24, 0x354E514E});
         const float y = top + kRowTextDrop;
-        text(34, y, Label(row), kRowScale, color);
-        const auto value = ShownValue(d, row);
-        text(402, y, value, std::min(kRowScale, value.empty() ? kRowScale : 180.f / (float(value.size()) * 16.f)), color);
+        text(34, y, game::PhoneText(Label(row)), kRowScale, color);
+        const auto value = game::PhoneText(ShownValue(d, row));
+        text(402, y, value, std::min(kRowScale, value.empty() ? kRowScale : 180.f / (float(std::count_if(value.begin(), value.end(), [](char ch) { return (ch & 0xC0) != 0x80; })) * 16.f)), color);
         if ((kBig || row == cursor_) && row != kBack && !IsAction(row) && !disabled) {
             text(kBig ? 354.f : 358.f, y, "<", kRowScale);
             text(kBig ? 594.f : 600.f, y, ">", kRowScale);

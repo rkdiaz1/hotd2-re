@@ -6,6 +6,7 @@
 #include "game/world_typing_drill_result_visuals.h"
 #include "game/world_typing_drill_hud.h"
 
+#include "game/platform_features.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -111,6 +112,7 @@ void Selection(World::Impl& w,uint32_t buttons) {
     if(buttons&0x40)ui.selected=(ui.selected+12)%15;
     if(buttons&0x80)ui.selected=(ui.selected+3)%15;
     bool confirm=(buttons&0xc)!=0;
+    if(kPhone)for(const auto& input:w.input)if(input.kind==1&&input.fired)confirm=false;
     Text(w,26,78,"TYPING OF THE DEAD / DRILL",.95f);
     Text(w,26,110,"CLEAR EACH LEVEL TO UNLOCK THE NEXT. CLEAR ALL 12 FOR THE FINAL EXAM.",.43f,kMuted);
     const auto exercises=TypingDrillController::exercises();
@@ -228,6 +230,7 @@ void Results(World::Impl& w,uint32_t buttons) {
     if(buttons&0x10)ui.resultRow=(ui.resultRow+2)%3;
     if(buttons&0x20)ui.resultRow=(ui.resultRow+1)%3;
     bool confirm=(buttons&0xc)!=0;
+    if(kPhone)for(const auto& input:w.input)if(input.kind==1&&input.fired)confirm=false;
     if(TypingDrillResultsVisuals(w)) {
         if(buttons&2){ui.view=0;return;}
         if(confirm) {

@@ -25,7 +25,10 @@ struct TouchConfig {
     Aspect aspect = Aspect::Stretch;  // how the game image sits in the window
     float displayW = 4, displayH = 3; // window size (its aspect ratio is used with Pillarbox43)
     float reloadSide = 0;             // side of the on-screen reload button, in window heights (0 = none)
+    float reloadX = 0, reloadY = 0;   // its centre, as fractions of the window
     // Menu gestures: a tap fires when the finger lifts, a vertical drag scrolls, a horizontal swipe changes a value.
+    // A finger held longer than holdSeconds only points (to read a description) and chooses nothing.
+    double holdSeconds = 0.35;
     bool menu = false;
 };
 
@@ -40,6 +43,7 @@ public:
     void OnStartKey(bool down);  // keyboard start (desktop testing)
     // Menu gestures since the last call: how far the finger moved up, in window heights; the last swipe (-1, 0, +1).
     float TakeDrag() { const float d = drag_; drag_ = 0; return d; }
+    bool TakeLongPress() { const bool l = longPress_; longPress_ = false; return l; }
     int TakeSwipe() { const int s = swipe_; swipe_ = 0; return s; }
 
     const char* Name() const override { return "touch"; }
@@ -64,6 +68,7 @@ private:
     PlayerState p1_;
     float drag_ = 0;
     int swipe_ = 0;
+    bool longPress_ = false;
 };
 
 }  // namespace input

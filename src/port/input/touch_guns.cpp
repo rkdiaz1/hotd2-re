@@ -19,10 +19,9 @@ void TouchGuns::Aim(float nx, float ny) {
 void TouchGuns::OnFingerDown(uint64_t finger, float nx, float ny, double t) {
     fingers_.push_back({ finger, nx, ny, t });
     const size_t n = fingers_.size();
-    // The reload button sits just left of the 4:3 HUD, a little above the bottom (GameActivity draws it there).
+    // The on-screen reload button, where GameActivity drew it (the player can move and resize it).
     const float side = config.reloadSide * config.displayH;
-    const float bar = (config.displayW - config.displayH * 4.f / 3.f) / 2;
-    const float cx = std::max(side / 2, bar - side * .45f), cy = .82f * config.displayH;
+    const float cx = config.reloadX * config.displayW, cy = config.reloadY * config.displayH;
     if (!config.menu && side > 0 && std::fabs(nx * config.displayW - cx) < side / 2 && std::fabs(ny * config.displayH - cy) < side / 2) {
         if (p1_.connected) {
             p1_.onScreen = false;
@@ -44,6 +43,8 @@ void TouchGuns::OnFingerDown(uint64_t finger, float nx, float ny, double t) {
             if (config.menu) {  // fires on release, if it was a tap
                 Finger& f = fingers_.back();
                 f.menu = true;
+                drag_ = 0;
+                swipe_ = 0;
                 f.x = nx;
                 f.y = ny;
                 return;
@@ -83,10 +84,10 @@ void TouchGuns::OnFingerMove(uint64_t finger, float nx, float ny, double) {
     }
 }
 
-void TouchGuns::OnFingerUp(uint64_t finger, double) {
+void TouchGuns::OnFingerUp(uint64_t finger, double t) {
     for (const Finger& f : fingers_) {
         if (f.id != finger || !f.menu) continue;
-        if (!f.moved) {
+        if (!f.moved && t - f.t0 < config.holdSeconds) {
             Press(kTrigger);
             p1_.released |= kTrigger;
         } else if (f.axis == 2 && std::fabs(f.x - f.x0) > .04f) {
@@ -107,6 +108,7 @@ void TouchGuns::Update(double t) {
     if (f.id != primary_ || f.moved || f.longFired || f.menu) return;
     if (t - f.t0 >= config.longPressSeconds) {
         f.longFired = true;
+        longPress_ = true;
         Press(kReload);
     }
 }

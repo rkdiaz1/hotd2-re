@@ -1,3 +1,4 @@
+#include "game/phone_text.h"
 #include "render/ui_font.h"
 
 #include <algorithm>
@@ -62,7 +63,7 @@ bool UiFont::Init() {
     available_ = true;
 #elif defined(__ANDROID__)
     // Atlas of the system font, written by ImportActivity: per face int32 height, 95 advances, one coverage byte per pixel.
-    constexpr int width = 1280, height = 576;
+    constexpr int width = 1280, height = 1344;  // 16 x 14 cells, code points 32..255
     std::ifstream file("uifont.bin", std::ios::binary);
     std::vector<uint8_t> coverage(static_cast<size_t>(width) * height);
     for (auto& face : faces_) {
@@ -90,8 +91,12 @@ void UiFont::Append(const std::vector<game::WorldHud::MenuText>& text, std::vect
         const auto& face = faces_[command.scale >= .9f ? 0 : 1];
         const float scale = command.scale * 30.0f / face.height;
         float x = command.x;
-        for (unsigned char c : command.text) {
-            if (c < 32 || c > 126) c = '?';
+        const std::string shown = game::PhoneText(command.text);
+        for (size_t at = 0; at < shown.size(); ++at) {
+            int c = static_cast<unsigned char>(shown[at]);
+            if ((c == 0xC2 || c == 0xC3) && at + 1 < shown.size())  // UTF-8 Latin-1
+                c = ((c & 0x1F) << 6) | (static_cast<unsigned char>(shown[++at]) & 0x3F);
+            if (c < 32 || c > (game::kPhone ? 255 : 126)) c = '?';
             const int glyph = c - 32;
             const float w = face.advance[glyph] + 4, h = static_cast<float>(face.height + 4);
             if (c != ' ') {

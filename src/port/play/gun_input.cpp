@@ -1,5 +1,7 @@
 #include "gun_input.h"
 
+#include "game/platform_features.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -9,6 +11,10 @@ game::WorldInput DeviceWorldInput(const DevicePlayer& d, int worldPlayerState, u
     const uint8_t bits = static_cast<uint8_t>(d.held | d.pressed);
     uint8_t b = static_cast<uint8_t>((bits & 1 ? 1 : 0) | (bits & 2 ? 2 : 0) | (bits & 4 ? 4 : 0));
     uint8_t pressed = d.pressed & 7;
+    if (game::kPhone && worldPlayerState == 4) {  // CONTINUE?: any tap is the start button
+        b = b ? 4 : 0;
+        pressed = pressed ? 4 : 0;
+    }
     if (worldPlayerState == 9 && (b & 1)) b |= 4;  // not in the game: the trigger also presses start
     if (worldPlayerState == 9 && (pressed & 1)) pressed |= 4;
     float nx = d.x, ny = d.y;

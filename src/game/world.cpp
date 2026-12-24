@@ -2030,4 +2030,12 @@ const std::vector<std::string>& World::Notes() const { return impl_->notes; }
 const EventRunner& World::Events() const { return *impl_->runner; }
 PrototypeStatus World::InspectPrototype() const { return PrototypeInspect(*impl_); }
 
+void World::SetPortAutoReload(bool on) { impl_->portAutoReload = on; }
+bool World::PortCutsceneSkippable() const {
+    return impl_->gameMode == 6 && impl_->runner && impl_->runner->skippable && !impl_->runner->skipping;
+}
+void World::PortSkipCutscene() {
+    if (PortCutsceneSkippable()) impl_->skipRequest = true;  // the skip watcher actor acts on it
+}
+
 }  // namespace game

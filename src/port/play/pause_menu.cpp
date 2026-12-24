@@ -176,6 +176,8 @@ bool Settings::Load(const std::string& path) {
             number(display.monitor, 0, 32);
         else if (key == "fps_overlay")
             boolean(display.statistics);
+        else if (key == "auto_reload")
+            boolean(display.autoReload);
         else if (key == "menu" && (val == "classic" || val == "nightshift"))
             display.nightShift = val == "nightshift";
         else if (key == "menu_opacity")
@@ -230,7 +232,7 @@ bool Settings::Save(const std::string& path) const {
       << "\nrender_interpolation=" << display.renderInterpolation << "\ninteger_scale=" << display.integerScale
       << "\nframe_cap=" << display.frameCap << "\nmonitor=" << display.monitor << "\nhdr_output=" << g.hdrOutput
       << "\nhdr_paper_white=" << g.hdrPaperWhite << "\noutput_resolution_hud=" << g.outputResolutionHud << "\ntemporal_aa=" << g.temporalAA
-      << "\nfps_overlay=" << display.statistics << "\nmenu=" << (display.nightShift ? "nightshift" : "classic")
+      << "\nauto_reload=" << display.autoReload << "\nfps_overlay=" << display.statistics << "\nmenu=" << (display.nightShift ? "nightshift" : "classic")
       << "\nmenu_opacity=" << display.menuOpacity << "\ncrosshairs=" << display.showCrosshairs << "\n";
     if (!lobby.empty()) f << "lobby=" << lobby << "\n";
     if (!username.empty()) f << "username=" << username << "\n";

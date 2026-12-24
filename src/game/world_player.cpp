@@ -957,6 +957,13 @@ void World::Impl::PlayerTrigger(Task& t) {
     P.pending = 0;
     P.aim[0] = static_cast<float>(P.gun.x);
     P.aim[1] = static_cast<float>(P.gun.y);
+    if (portAutoReload && canShoot && P.ammo == 0 && gameMode == 6 && demoFlag != 1) {
+        if (++autoReloadWait[p] >= 15) {  // a quarter of a second after the last shot
+            PlayerReload(p);
+            autoReloadWait[p] = 0;
+        }
+    } else
+        autoReloadWait[p] = 0;
     if (P.gun.fired) {
         if (P.gun.valid == 0 || P.ammo == 0) {
             // off-screen shot of a gun with a partly empty magazine: reload

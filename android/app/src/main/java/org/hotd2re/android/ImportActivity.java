@@ -108,9 +108,9 @@ public class ImportActivity extends Activity {
         finish();
     }
 
-    /** The menus' font: a 16 x 6 grid of 80 x 96 cells for ASCII 32..126, one face for titles and one for text. */
+    /** The menus' font: a 16 x 14 grid of 80 x 96 cells for code points 32..255, one face for titles and one for text. */
     private static void writeFontAtlas(File target) throws IOException {
-        final int width = 1280, height = 576;
+        final int width = 1280, height = 1344;  // ASCII and Latin-1 (accents)
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         int[] pixels = new int[width * height];
@@ -122,9 +122,9 @@ public class ImportActivity extends Activity {
                 paint.setTypeface(Typeface.create(Typeface.create("sans-serif-condensed", Typeface.NORMAL), weight, false));
                 Paint.FontMetrics metrics = paint.getFontMetrics();
                 bitmap.eraseColor(Color.TRANSPARENT);
-                ByteBuffer header = ByteBuffer.allocate(4 + 95 * 4).order(ByteOrder.LITTLE_ENDIAN);
+                ByteBuffer header = ByteBuffer.allocate(4 + 224 * 4).order(ByteOrder.LITTLE_ENDIAN);
                 header.putInt(Math.min(92, (int) Math.ceil(metrics.descent - metrics.ascent)));
-                for (int slot = 0; slot < 95; ++slot) {
+                for (int slot = 0; slot < 224; ++slot) {
                     String glyph = String.valueOf((char) (32 + slot));
                     header.putFloat(Math.min(76f, paint.measureText(glyph)));
                     canvas.drawText(glyph, slot % 16 * 80 + 2, slot / 16 * 96 + 2 - metrics.ascent, paint);

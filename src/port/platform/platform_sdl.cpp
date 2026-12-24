@@ -1,3 +1,15 @@
+#ifdef __ANDROID__
+#include <jni.h>
+#include <atomic>
+// Where GameActivity draws the reload button: centre as fractions of the window, side in window heights.
+static std::atomic<float> gReloadX{0}, gReloadY{0}, gReloadSide{0};
+extern "C" JNIEXPORT void JNICALL Java_org_hotd2re_android_GameActivity_nativeSetReload(JNIEnv*, jobject, jfloat x, jfloat y,
+                                                                                        jfloat side) {
+    gReloadX = x;
+    gReloadY = y;
+    gReloadSide = side;
+}
+#endif
 #include "platform.h"
 
 #include <SDL3/SDL.h>
@@ -728,19 +740,32 @@ bool Platform::UsableDisplaySize(int* w, int* h) const {
     return true;
 }
 
-void Platform::SetTouchState(bool menu, bool match) {
+void Platform::SetTouchState(bool menu, bool match, bool reload, bool cutscene) {
     Impl& m = *impl_;
     m.touch.config.menu = menu;
+    m.touch.config.longPressSeconds = cutscene ? 1.5 : 0.5;
 #ifdef __ANDROID__
-    const float side = match ? 0.2f : 0.f;  // matches the button drawn by GameActivity
-    if (side != m.touch.config.reloadSide) {
-        m.touch.config.reloadSide = side;
-        SDL_SendAndroidMessage(0x8000, match ? 1 : 0);
+    const float side = match && reload ? gReloadSide.load() : 0.f;  // the layout GameActivity reported
+    m.touch.config.reloadX = gReloadX.load();
+    m.touch.config.reloadY = gReloadY.load();
+    static int shown = 0;
+    m.touch.config.reloadSide = side;
+    const int buttons = match ? (reload ? 3 : 1) : 0;  // 1 pause, 2 reload
+    if (shown != buttons) {
+        shown = buttons;
+        SDL_SendAndroidMessage(0x8000, buttons);
     }
 #else
     (void)match;
+    (void)reload;
 #endif
 }
+void Platform::EditTouchButtons() {
+#ifdef __ANDROID__
+    SDL_SendAndroidMessage(0x8001, 0);
+#endif
+}
+bool Platform::TakeTouchLongPress() { return impl_->touch.TakeLongPress(); }
 float Platform::TakeTouchDrag() { return impl_->touch.TakeDrag(); }
 int Platform::TakeTouchSwipe() { return impl_->touch.TakeSwipe(); }
 

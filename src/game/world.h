@@ -559,6 +559,10 @@ public:
     std::string PortTypingQuestion() const;
     float PortTypingQuestionSeconds() const;
     TypingRulesOptions PortTypingOptions() const;
+    // Phones: reload an empty magazine by itself; skip the running cutscene (a long press).
+    void SetPortAutoReload(bool on);
+    bool PortCutsceneSkippable() const;
+    void PortSkipCutscene();
     void SetPortHordeLeaderboard(const std::vector<HordeLeaderboardEntry>& entries);
     void SetPortTypingLeaderboard(const std::vector<SharedLeaderboardEntry>& entries);
     HordeRunSnapshot PortHordeRun() const;
