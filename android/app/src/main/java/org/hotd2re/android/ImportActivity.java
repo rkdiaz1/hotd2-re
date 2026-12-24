@@ -1,12 +1,18 @@
 package org.hotd2re.android;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.os.Build;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
@@ -14,6 +20,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -27,7 +36,9 @@ public class ImportActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (new File(getExternalFilesDir(null), "game/Hod2.exe").isFile()) {
-            startGame();
+            File log = new File(getExternalFilesDir(null), "hotd2.log");
+            if (log.isFile()) showLastRun(log);
+            else startGame();
             return;
         }
         LinearLayout layout = new LinearLayout(this);
@@ -43,6 +54,51 @@ public class ImportActivity extends Activity {
             PICK_ZIP));
         layout.addView(status);
         layout.addView(pick, new LinearLayout.LayoutParams(-2, -2));
+        setContentView(layout);
+    }
+
+    /** Test builds: after a run, show what it logged so a failure can be reported from the phone. */
+    private void showLastRun(File log) {
+        StringBuilder report = new StringBuilder();
+        if (Build.VERSION.SDK_INT >= 30) {
+            List<ApplicationExitInfo> exits = getSystemService(ActivityManager.class)
+                .getHistoricalProcessExitReasons(null, 0, 1);
+            if (!exits.isEmpty()) {
+                ApplicationExitInfo exit = exits.get(0);
+                report.append("saida: motivo=").append(exit.getReason()).append(" status=").append(exit.getStatus())
+                      .append(" ").append(exit.getDescription()).append("\n\n");
+            }
+        }
+        try (RandomAccessFile file = new RandomAccessFile(log, "r")) {
+            byte[] tail = new byte[(int) Math.min(file.length(), 6000)];
+            file.seek(file.length() - tail.length);
+            file.readFully(tail);
+            report.append(new String(tail, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            report.append(e.getMessage());
+        }
+        String text = report.toString();
+
+        Button play = new Button(this);
+        play.setText("Jogar");
+        play.setOnClickListener(v -> startGame());
+        Button copyLog = new Button(this);
+        copyLog.setText("Copiar log");
+        copyLog.setOnClickListener(v -> getSystemService(ClipboardManager.class)
+            .setPrimaryClip(ClipData.newPlainText("hotd2.log", text)));
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.addView(play);
+        buttons.addView(copyLog);
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextIsSelectable(true);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(view);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(48, 48, 48, 48);
+        layout.addView(buttons);
+        layout.addView(scroll);
         setContentView(layout);
     }
 

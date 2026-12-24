@@ -1106,10 +1106,19 @@ int main(int argc, char** argv) {
     if (volumes.display.graphics.naomiGraphics && !assets.SetNaomiGraphics(true, &err)) {
         naomiStartupNotice = "Naomi graphics data is missing or damaged. Restore the Naomi visual bank and try again. " + err;
         std::fprintf(stderr, "%s\n", naomiStartupNotice.c_str());
+#ifdef __ANDROID__
+        // A plain PC game folder has no Naomi bank and Android does not download it: use the PC graphics.
+        volumes.display.graphics.naomiGraphics = false;
+        if (!assets.SetNaomiGraphics(false, &err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 1;
+        }
+#else
 #ifdef PLAY_GUI
         if (screenshot.empty()) MessageBoxA(nullptr, naomiStartupNotice.c_str(), "HOTD2RE - Naomi graphics", MB_OK | MB_ICONERROR);
 #endif
         return 1;
+#endif
     }
     if (bloodOverrideGiven) volumes.display.EffectiveBloodColor() = bloodOverride;
     assets.SetBloodColor(volumes.display.EffectiveBloodColor());
