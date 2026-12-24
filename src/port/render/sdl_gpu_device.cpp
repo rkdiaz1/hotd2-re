@@ -347,6 +347,7 @@ bool SdlGpuDevice::Init(const GpuDeviceDesc& desc, std::string* error) {
     }
     int w = desc.width, h = desc.height;
     if (follow_) SDL_GetWindowSizeInPixels(window_, &w, &h);
+    SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(dev_));
     if (!CreateShaders(error)) return false;
     if (!CreatePresentPipeline(error)) return false;
     if (!CreateTargets(w, h)) {
@@ -1289,6 +1290,19 @@ void SdlGpuDevice::Submit(const GpuDrawList& list) {
             !state.blendEnable && list.model[d.constants].flags[2] >= 0;
         SDL_GPUGraphicsPipeline* p = Pipeline(d.pipeline, state, coverage);
         SDL_GPUBuffer* vb = d.stream == GpuDraw::Stream::Static ? staticVb_ : d.stream == GpuDraw::Stream::Dynamic ? dynVb_ : d.stream==GpuDraw::Stream::NaomiPrelit?naomiPrelitVb_:spriteVb_;
+#ifdef __ANDROID__
+        {
+            // Test builds: every few seconds, what reaches the GPU and what is dropped.
+            static unsigned total[2] = {}, dropped[2] = {}, untextured[2] = {}, calls = 0;
+            const int kind = d.pipeline == GpuDraw::Pipeline::Sprite ? 1 : 0;
+            ++total[kind];
+            if (!p || !vb) ++dropped[kind];
+            if (!d.texture || d.texture > textures_.size()) ++untextured[kind];
+            if (++calls % 20000 == 0)
+                SDL_Log("draws model %u (dropped %u, untextured %u) sprite %u (dropped %u, untextured %u) target %dx%d",
+                        total[0], dropped[0], untextured[0], total[1], dropped[1], untextured[1], list.width, list.height);
+        }
+#endif
         if (!p || !vb) continue;
         if (p != boundPipe) {
             SDL_BindGPUGraphicsPipeline(rp, p);

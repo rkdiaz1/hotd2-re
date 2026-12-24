@@ -778,6 +778,11 @@ int main(int argc, char** argv) {
     if (const char* root = SDL_GetAndroidExternalStoragePath(); root && chdir(root) == 0)
         if (freopen("hotd2.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
     if (const char* cache = SDL_GetAndroidCachePath()) setenv("TMPDIR", cache, 1);
+    // SDL reports GPU failures through its own log (logcat); keep them in hotd2.log too.
+    SDL_SetLogOutputFunction([](void*, int, SDL_LogPriority, const char* message) {
+        static int count = 0;
+        if (count++ < 300) std::fprintf(stderr, "SDL: %s\n", message);
+    }, nullptr);
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
