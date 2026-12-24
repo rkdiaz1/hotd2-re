@@ -126,6 +126,12 @@ public:
     bool UsableDisplaySize(int* w, int* h) const;
     void SetGameImage(const input::ImageRect& image);
 
+    // Phones: menu = the options page takes touch gestures; match = a match is on screen, so the pause and reload
+    // buttons show. TakeTouchDrag / TakeTouchSwipe: the menu gestures since the last call (TouchGuns).
+    void SetTouchState(bool menu, bool match);
+    float TakeTouchDrag();
+    int TakeTouchSwipe();
+
     // Open the public downloads page after the player chooses manual installation.
     bool OpenReleasePage();
 

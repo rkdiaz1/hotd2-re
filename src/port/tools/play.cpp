@@ -1922,7 +1922,7 @@ int main(int argc, char** argv) {
         displayNotice = startupRendererNotice + (displayNotice.empty() || displayNotice == startupRendererNotice ? "" : " " + displayNotice);
     if (!naomiStartupNotice.empty()) displayNotice = naomiStartupNotice + (displayNotice.empty() ? "" : " " + displayNotice);
     const std::string initialGraphicsStatus = displayNotice.empty() ? std::string("Active renderer: ") + gpu->Name() : displayNotice;
-    optionsPage.SetStatus(initialGraphicsStatus);
+    if (!game::kPhone) optionsPage.SetStatus(initialGraphicsStatus);
     menu.Display().SetStatus(initialGraphicsStatus);
     bool lastEffectiveHdr = gpu->EffectiveGraphics().hdrOutput;
     auto refreshLiveGraphics = [&] {
@@ -2098,6 +2098,8 @@ int main(int argc, char** argv) {
         mi.preview = (pressedKeys & play::kPreviewKey) != 0;
         mi.scroll = optionsScroll;
         mi.pageDelta = optionsTabDelta;
+        mi.drag = plat.TakeTouchDrag() * 480.0f;
+        mi.swipe = plat.TakeTouchSwipe();
         bool havePointer = false;
         for (int q = 0; q < 2 && guns; ++q) {
             const int dev = deviceForPlayer((q + firstPlayer) % 2);
@@ -4510,6 +4512,12 @@ int main(int argc, char** argv) {
 #endif
         if (!updatePrompt.IsOpen()) play::AppendMenuGameFade(world.Hud(),sprites);
         if (!headless) presentMapping();  // the window may have been resized / toggled; the settings may have changed
+        if (game::kPhone) {
+            const bool page = optionsPage.IsOpen() || (menu.IsOpen() && menu.DisplayOpen());
+            const bool match = world.GameMode() == 6 && world.Hud().nightShiftPage < 0 && world.Hud().player[0].state == 5 &&
+                               !menu.IsOpen() && !optionsPage.IsOpen() && !usernamePrompt.IsOpen() && !modelGallery.IsOpen();
+            plat.SetTouchState(page, match);
+        }
         const bool outputResolutionMenu = !previewHidden &&
             (world.PortTypingActive() || menu.IsOpen() || optionsPage.IsOpen() || feedbackPage.IsOpen() || controllerPage.IsOpen() || lightgunPage.IsOpen() || wiiPage.IsOpen() || modelGallery.IsOpen() || usernamePrompt.IsOpen() || updatePrompt.IsOpen() ||
              world.Hud().nightShiftPage >= 0 || !world.Hud().menuText.empty() || world.GameMode() == 12 ||

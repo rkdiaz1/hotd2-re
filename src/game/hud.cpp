@@ -1,3 +1,4 @@
+#include "game/platform_features.h"
 #include "game/hud.h"
 #include "game/shooting.h"
 
@@ -272,6 +273,7 @@ std::vector<SpriteDef> HudPlayerTask(HudState& s, int p) {
 
 std::vector<SpriteDef> HudCreditLine(const HudState& s, int p) {
     std::vector<SpriteDef> out;
+    if (kPhone && p == 1) return out;  // one player on a phone: no "press start / free play" on the right
     if (s.gameMode == 6 && s.weaponMode >= 2 && s.weaponMode <= 3) return out;
     const int slot = s.perPlayerCredits != 0 ? p : 0;  // 0x005A4D28
     int kind;

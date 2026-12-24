@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/platform_features.h"
+
 // play.exe's display settings page (not in the original), drawn in the options screen's look (game/menu_text.h) and
 // shown from two places: the pause menu's "Display" row (pause_menu.h) and the main menu's Options screen, whose
 // port-only "Display Settings" row (world_modes_options.cpp row 14) asks play.exe to show this page over it
@@ -149,6 +151,8 @@ struct MenuInput {
     bool preview = false;  // local H shortcut: hide/show the graphics UI without resuming the game
     int scroll = 0;        // mouse-wheel notches: positive scrolls toward the first row
     int pageDelta = 0;     // previous / next category (Page Up / Page Down)
+    float drag = 0;        // touch: the finger moved up (+) / down this frame, game pixels; scrolls the rows
+    int swipe = 0;         // touch: a horizontal swipe ended at (px, py): -1 left, +1 right
 };
 
 class DisplayMenu {
@@ -339,7 +343,7 @@ class DisplayMenu {
     static int TabAt(float px, float py);
     static float TabLeft(int page);
     static float TabWidth(int page);
-    static bool PreviewButtonAt(float x, float y) { return x >= 550 && x < 630 && y >= 456 && y < 476; }
+    static bool PreviewButtonAt(float x, float y) { return !game::kPhone && x >= 550 && x < 630 && y >= 456 && y < 476; }
     // Confirmation choices: 1 resets, 0 cancels, -1 is outside either button.
     static int ResetChoiceAt(float x, float y);
     static const char* Label(int row);
@@ -359,6 +363,7 @@ class DisplayMenu {
     DeviceAction deviceAction_ = DeviceAction::None;
     bool nightShiftActive_ = true;
     bool naomiMode_ = false;
+    float dragRemainder_ = 0;
     int cursor_ = kFullscreen;
     Page page_ = kDisplay;
     int scroll_ = 0;

@@ -399,7 +399,7 @@ bool Platform::Init(const Options& o, std::string* error) {
         m.touch.config.displayW = static_cast<float>(w);
         m.touch.config.displayH = static_cast<float>(h);
 #ifdef __ANDROID__
-        m.touch.config.reloadCorner = 0.22f;  // matches the button drawn by GameActivity
+        // the reload button appears with the match (SetTouchState)
 #endif
         Guns();
         m.OpenGamepads();
@@ -727,6 +727,22 @@ bool Platform::UsableDisplaySize(int* w, int* h) const {
     if (*h <= 0) *h = r.h;
     return true;
 }
+
+void Platform::SetTouchState(bool menu, bool match) {
+    Impl& m = *impl_;
+    m.touch.config.menu = menu;
+#ifdef __ANDROID__
+    const float side = match ? 0.2f : 0.f;  // matches the button drawn by GameActivity
+    if (side != m.touch.config.reloadSide) {
+        m.touch.config.reloadSide = side;
+        SDL_SendAndroidMessage(0x8000, match ? 1 : 0);
+    }
+#else
+    (void)match;
+#endif
+}
+float Platform::TakeTouchDrag() { return impl_->touch.TakeDrag(); }
+int Platform::TakeTouchSwipe() { return impl_->touch.TakeSwipe(); }
 
 void Platform::SetGameImage(const input::ImageRect& image) {
     Impl& m = *impl_;

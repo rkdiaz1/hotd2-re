@@ -62,11 +62,18 @@ auto ImageChoices(const port::GraphicsOptions& g) {
 }
 const char* const kPages[] = {"Display", "Graphics", "Gameplay", "Sound", "Devices", "CRT"};
 constexpr float kTabWidths[] = {83, 91, 92, 75, 90, 61};
-constexpr int kContentTop = 126, kContentBottom = 420, kRowHeight = 26, kGroupHeight = 20, kBackTop = 430;
+// Phones get taller rows, tabs and Back button: they are touched with a finger.
+constexpr bool kBig = game::kPhone;
+constexpr int kContentTop = kBig ? 130 : 126, kContentBottom = kBig ? 414 : 420, kGroupHeight = 20;
+constexpr int kRowHeight = kBig ? 40 : 26, kItemHeight = kBig ? 36 : 24;
+constexpr int kBackTop = kBig ? 422 : 430, kBackHeight = kBig ? 52 : 24;
+constexpr int kTabTop = kBig ? 72 : 78, kTabBottom = kBig ? 120 : 111;
+constexpr float kRowScale = kBig ? .75f : .6f, kRowTextDrop = kBig ? 6.f : 0.f;
 constexpr int kScrollButtonHeight = 32;
 constexpr float kPreviewTextX = 558, kPreviewTextY = 462, kPreviewTextScale = .3f;
 const char* GroupStart(DisplayMenu::Page page, int row, bool naomi, bool typing) {
     using D = DisplayMenu;
+    if (kBig) return "";  // few rows are left on a phone: no section headings
     if (page == D::kDisplay) {
         if (row == D::kMonitor) return "SCREEN";
         if (row == D::kVsync) return "FRAME DELIVERY";
@@ -101,7 +108,7 @@ int ContentRowTop(int row, DisplayMenu::Page page, bool naomi, bool typing) {
 int MaxScroll(DisplayMenu::Page page, bool naomi, bool typing) {
     int bottom = kContentTop;
     for (int row : DisplayMenu::Rows(page, naomi, typing))
-        if (row != DisplayMenu::kBack) bottom = ContentRowTop(row, page, naomi, typing) + 24;
+        if (row != DisplayMenu::kBack) bottom = ContentRowTop(row, page, naomi, typing) + kItemHeight;
     return std::max(0, bottom - kContentBottom);
 }
 const char* SectionAt(DisplayMenu::Page page, int row, bool naomi, bool typing) {
@@ -300,6 +307,12 @@ const std::vector<int>& DisplayMenu::Rows(Page p, bool naomi, bool typing) {
                         case kMonitor: case kFullscreen: case kScale: case kTearing: case kLowLatency: case kHdrOutput:
                         case kPaperWhite: case kGraphicsMode: case kRenderer: case kTemporalUpscaler: case kTemporalQuality:
                         case kFrameGeneration: case kRayShadows: case kLightguns: case kWiiRemotes: case kFeedback:
+                        // Settings a phone player has no use for, and the whole lighting / effects and image preset groups.
+                        case kInteger: case kVsync: case kFrameCap: case kCalibration: case kMenuStyle: case kPreset:
+                        case kPostAA: case kTemporalAA: case kDownsample: case kSharpen: case kCoverage: case kIndependentUi:
+                        case kPerPixel: case kSoftParticles: case kAmbientOcclusion: case kShadowMaps: case kBloom:
+                        case kFog: case kReflections: case kCinematicFocus: case kColorGrade: case kStatistics:
+                        case kDynamicResolution: case kGpuBudget: case kRenderInterpolation: case kCrosshairP2:
                             return true;
                         default: return false;
                     }
@@ -373,7 +386,7 @@ void DisplayMenu::KeepCursorVisible() {
     if (cursor_ == kBack) return;
     const int top = ContentRowTop(cursor_, page_, naomiMode_, optionValues_.typing);
     if (top - scroll_ < kContentTop) scroll_ = top - kContentTop;
-    if (top + 24 - scroll_ > kContentBottom) scroll_ = top + 24 - kContentBottom;
+    if (top + kItemHeight - scroll_ > kContentBottom) scroll_ = top + kItemHeight - kContentBottom;
     scroll_ = std::clamp(scroll_, 0, MaxScroll(page_, naomiMode_, optionValues_.typing));
 }
 game::MenuScrollHint DisplayMenu::ScrollHint() const {
@@ -388,7 +401,7 @@ std::vector<int> DisplayMenu::VisibleRows() const {
     std::vector<int> visible;
     for (int row : CurrentRows()) {
         const int top = ContentRowTop(row, page_, naomiMode_, optionValues_.typing) - (row == kBack ? 0 : scroll_);
-        if (row == kBack || (top >= kContentTop && top + 24 <= kContentBottom)) visible.push_back(row);
+        if (row == kBack || (top >= kContentTop && top + kItemHeight <= kContentBottom)) visible.push_back(row);
     }
     return visible;
 }
@@ -400,12 +413,14 @@ int DisplayMenu::RowAt(float x, float y, Page p, int scroll, bool naomi, bool ty
     if (x < 26 || x >= 614) return -1;
     for (int r : Rows(p, naomi, typing)) {
         const int top = ContentRowTop(r, p, naomi, typing) - (r == kBack ? 0 : scroll);
-        if ((r == kBack || (top >= kContentTop && top + 24 <= kContentBottom)) && y >= top && y < top + 24) return r;
+        if ((r == kBack || (top >= kContentTop && top + kItemHeight <= kContentBottom)) && y >= top &&
+            y < top + (r == kBack ? kBackHeight : kItemHeight))
+            return r;
     }
     return -1;
 }
 int DisplayMenu::TabAt(float x, float y) {
-    if (y >= 78 && y < 111)
+    if (y >= kTabTop && y < kTabBottom)
         for (int p = 0; p < kPageCount; ++p)
             if (x >= TabLeft(p) && x < TabLeft(p) + TabWidth(p)) return p;
     return -1;
@@ -1160,8 +1175,17 @@ bool DisplayMenu::Update(const MenuInput& in, DisplaySettings& d, std::vector<ui
         SetPage(static_cast<Page>(Wrap(int(page_) + in.pageDelta, kPageCount)));
         return false;
     }
+    if (in.drag != 0) {  // touch: the rows follow the finger
+        dragRemainder_ += in.drag;
+        const int pixels = static_cast<int>(dragRemainder_);
+        dragRemainder_ -= static_cast<float>(pixels);
+        scroll_ = std::clamp(scroll_ + pixels, 0, MaxScroll(page_, naomiMode_, optionValues_.typing));
+        const auto visible = VisibleRows();
+        if (std::find(visible.begin(), visible.end(), cursor_) == visible.end()) cursor_ = visible.front();
+        return false;
+    }
     // Separate pointer targets keep wheel-free gun/controller navigation available on long pages.
-    const int scrollButton = in.pointer && in.trigger && in.px >= 616 && in.px < 640
+    const int scrollButton = !kBig && in.pointer && in.trigger && in.px >= 616 && in.px < 640
                                  ? in.py >= kContentTop && in.py < kContentTop + kScrollButtonHeight ? 1
                                    : in.py >= kContentBottom - kScrollButtonHeight && in.py < kContentBottom ? -1 : 0
                                  : 0;
@@ -1175,7 +1199,7 @@ bool DisplayMenu::Update(const MenuInput& in, DisplaySettings& d, std::vector<ui
     }
     const auto& rows = CurrentRows();
     int under = in.pointer ? RowAt(in.px, in.py, page_, scroll_, naomiMode_, optionValues_.typing) : -1;
-    if (moved && under >= 0 && under != cursor_) {
+    if ((moved || in.swipe) && under >= 0 && under != cursor_) {
         cursor_ = under;
     }
     int index = static_cast<int>(std::find(rows.begin(), rows.end(), cursor_) - rows.begin());
@@ -1207,6 +1231,7 @@ bool DisplayMenu::Update(const MenuInput& in, DisplaySettings& d, std::vector<ui
         return true;
     }
     int delta = ((in.pressed & 0x80) ? 1 : 0) - ((in.pressed & 0x40) ? 1 : 0);
+    if (under == cursor_ && cursor_ != kBack) delta += in.swipe;
     if (cursor_ == kLightguns || cursor_ == kWiiRemotes || cursor_ == kControllers || cursor_ == kFeedback || cursor_ == kCalibration || cursor_ == kUsername) {
         if ((in.pressed & 0xC) || (in.trigger && over)) {
             if (cursor_ == kCalibration) calibration_ = 0;
@@ -1404,8 +1429,10 @@ void DisplayMenu::ModernHud(const DisplaySettings& d, game::WorldHud& hud) const
     const auto notice = StatusLines(status_);
     for (size_t i = 0; i < notice.size(); ++i) text(210, 25 + float(i) * 16, notice[i], .38f);
     for (int page = 0; page < kPageCount; ++page) {
-        if (page == page_) hud.menuPanels.push_back({TabLeft(page), 78, TabLeft(page) + TabWidth(page) - 3, 111, 0xFF8F2026});
-        text(TabLeft(page) + 4, 85, kPages[page], .55f);
+        if (page == page_ || kBig)
+            hud.menuPanels.push_back({TabLeft(page), float(kTabTop), TabLeft(page) + TabWidth(page) - 3, float(kTabBottom),
+                                      page == page_ ? 0xFF8F2026u : 0xAB333A3Cu});
+        text(TabLeft(page) + 4, kBig ? 87.f : 85.f, kPages[page], .55f);
     }
     const auto visible = VisibleRows();
     if (scroll_ > 0 && visible.size() > 1) text(34, 115, SectionAt(page_, visible.front(), naomiMode_, optionValues_.typing), .34f, 0xFFC1BAAC);
@@ -1414,32 +1441,43 @@ void DisplayMenu::ModernHud(const DisplaySettings& d, game::WorldHud& hud) const
         const bool disabled = Disabled(row, d);
         if (row != kBack && *GroupStart(page_, row, naomiMode_, optionValues_.typing) && top - kGroupHeight >= kContentTop)
             text(34, top - kGroupHeight, GroupStart(page_, row, naomiMode_, optionValues_.typing), .34f, 0xFFC1BAAC);
-        if (row == cursor_) hud.menuPanels.push_back({26, top - 2, 614, top + 23, 0xCC8F2026});
-        else hud.menuPanels.push_back({26, top + 23, 614, top + 24, 0x354E514E});
         const uint32_t color = disabled ? 0xFF797D79 : 0xFFECE7DC;
-        text(34, top, Label(row), .6f, color);
+        if (kBig && row == kBack) {  // a wide button
+            hud.menuPanels.push_back({160, top, 480, top + kBackHeight, row == cursor_ ? 0xFF8F2026u : 0xE6333A3Cu});
+            text(284, top + 14, "BACK", .9f);
+            continue;
+        }
+        if (row == cursor_) hud.menuPanels.push_back({26, top - 2, 614, top + kItemHeight - 1, 0xCC8F2026});
+        else if (kBig) hud.menuPanels.push_back({26, top - 2, 614, top + kItemHeight - 1, 0x60333A3C});
+        else hud.menuPanels.push_back({26, top + 23, 614, top + 24, 0x354E514E});
+        const float y = top + kRowTextDrop;
+        text(34, y, Label(row), kRowScale, color);
         const auto value = ShownValue(d, row);
-        text(402, top, value, std::min(.6f, value.empty() ? .6f : 180.f / (float(value.size()) * 16.f)), color);
-        if (row == cursor_ && row != kBack && !IsAction(row) && !disabled) {
-            text(358, top, "<", .6f);
-            text(600, top, ">", .6f);
+        text(402, y, value, std::min(kRowScale, value.empty() ? kRowScale : 180.f / (float(value.size()) * 16.f)), color);
+        if ((kBig || row == cursor_) && row != kBack && !IsAction(row) && !disabled) {
+            text(kBig ? 354.f : 358.f, y, "<", kRowScale);
+            text(kBig ? 594.f : 600.f, y, ">", kRowScale);
         }
     }
     if (MaxScroll(page_, naomiMode_, optionValues_.typing) > 0) {
         const float thumbTop = kContentTop + kScrollButtonHeight + 2;
         const float track = kContentBottom - kScrollButtonHeight - 10 - thumbTop;
         const float thumb = thumbTop + track * float(scroll_) / float(MaxScroll(page_, naomiMode_, optionValues_.typing));
+        if (!kBig) {
         hud.menuPanels.push_back({625, kContentTop, 638, kContentTop + kScrollButtonHeight, scroll_ > 0 ? 0xAB333A3C : 0x50333A3Cu});
         hud.menuPanels.push_back({625, kContentBottom - kScrollButtonHeight, 638, kContentBottom, scroll_ < MaxScroll(page_, naomiMode_, optionValues_.typing) ? 0xAB333A3C : 0x50333A3Cu});
         hud.menuPanels.push_back({629, thumb, 634, thumb + 8, 0xFFC1BAAC});
         text(627, kContentTop + 10, "^", .5f, scroll_ > 0 ? 0xFFECE7DC : 0xFF797D79);
         text(627, kContentBottom - kScrollButtonHeight + 10, "v", .5f, scroll_ < MaxScroll(page_, naomiMode_, optionValues_.typing) ? 0xFFECE7DC : 0xFF797D79);
+        } else
+            hud.menuPanels.push_back({629, thumb, 634, thumb + 24, 0xFFC1BAAC});
         const auto& rows = CurrentRows();
-        if (visible.size() > 1) {
+        if (!kBig && visible.size() > 1) {
             const int begin = int(std::find(rows.begin(), rows.end(), visible.front()) - rows.begin()) + 1;
             text(470, kBackTop + 8, std::to_string(begin) + "-" + std::to_string(begin + visible.size() - 2) + " / " + std::to_string(rows.size() - 1), .35f, 0xFFC1BAAC);
         }
     }
+    if (kBig) return;  // no shoulder buttons or keyboard on a phone
     text(28, 461, "LB/L1 / RB/R1: CATEGORY", .42f, 0xFFC1BAAC);
     hud.menuPanels.push_back({550, 456, 630, 476, 0xE6090D10});
     text(kPreviewTextX, kPreviewTextY, "Hide UI [H]", kPreviewTextScale);

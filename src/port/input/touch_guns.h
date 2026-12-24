@@ -24,7 +24,9 @@ struct TouchConfig {
     float moveTolerance = 0.03f;      // a finger that moved farther (normalized window units) is not a long press
     Aspect aspect = Aspect::Stretch;  // how the game image sits in the window
     float displayW = 4, displayH = 3; // window size (its aspect ratio is used with Pillarbox43)
-    float reloadCorner = 0;           // side of an on-screen reload button in the bottom-left corner, in window heights
+    float reloadSide = 0;             // side of the on-screen reload button, in window heights (0 = none)
+    // Menu gestures: a tap fires when the finger lifts, a vertical drag scrolls, a horizontal swipe changes a value.
+    bool menu = false;
 };
 
 class TouchGuns final : public GunSource {
@@ -36,6 +38,9 @@ public:
     void OnFingerUp(uint64_t finger, double t);
     void Update(double t);       // long-press detection; call once per event pump
     void OnStartKey(bool down);  // keyboard start (desktop testing)
+    // Menu gestures since the last call: how far the finger moved up, in window heights; the last swipe (-1, 0, +1).
+    float TakeDrag() { const float d = drag_; drag_ = 0; return d; }
+    int TakeSwipe() { const int s = swipe_; swipe_ = 0; return s; }
 
     const char* Name() const override { return "touch"; }
     PlayerState Player(int index) const override { return index == 0 ? p1_ : PlayerState{}; }
@@ -47,6 +52,9 @@ private:
         float x0, y0;
         double t0;
         bool moved = false, longFired = false;
+        bool menu = false;     // touched while a menu was open
+        int axis = 0;          // menu: 1 dragging vertically, 2 horizontally
+        float x = 0, y = 0;    // menu: last position
     };
     void Press(uint8_t bit);
     void Aim(float nx, float ny);
@@ -54,6 +62,8 @@ private:
     bool havePrimary_ = false;
     uint64_t primary_ = 0;
     PlayerState p1_;
+    float drag_ = 0;
+    int swipe_ = 0;
 };
 
 }  // namespace input

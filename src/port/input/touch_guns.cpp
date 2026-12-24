@@ -19,7 +19,11 @@ void TouchGuns::Aim(float nx, float ny) {
 void TouchGuns::OnFingerDown(uint64_t finger, float nx, float ny, double t) {
     fingers_.push_back({ finger, nx, ny, t });
     const size_t n = fingers_.size();
-    if (nx * config.displayW < config.reloadCorner * config.displayH && ny > 1 - config.reloadCorner) {
+    // The reload button sits just left of the 4:3 HUD, a little above the bottom (GameActivity draws it there).
+    const float side = config.reloadSide * config.displayH;
+    const float bar = (config.displayW - config.displayH * 4.f / 3.f) / 2;
+    const float cx = std::max(side / 2, bar - side * .45f), cy = .82f * config.displayH;
+    if (!config.menu && side > 0 && std::fabs(nx * config.displayW - cx) < side / 2 && std::fabs(ny * config.displayH - cy) < side / 2) {
         if (p1_.connected) {
             p1_.onScreen = false;
             Press(kReload);
@@ -37,6 +41,13 @@ void TouchGuns::OnFingerDown(uint64_t finger, float nx, float ny, double t) {
             havePrimary_ = true;
             primary_ = finger;
             Aim(nx, ny);
+            if (config.menu) {  // fires on release, if it was a tap
+                Finger& f = fingers_.back();
+                f.menu = true;
+                f.x = nx;
+                f.y = ny;
+                return;
+            }
             Press(kTrigger);
             p1_.held |= kTrigger;
         } else if (p1_.connected) {
@@ -58,11 +69,30 @@ void TouchGuns::OnFingerMove(uint64_t finger, float nx, float ny, double) {
     for (Finger& f : fingers_) {
         if (f.id != finger) continue;
         if (std::hypot(nx - f.x0, ny - f.y0) > config.moveTolerance) f.moved = true;
+        if (f.menu) {
+            if (f.moved && !f.axis)
+                f.axis = std::fabs(ny - f.y0) * config.displayH >= std::fabs(nx - f.x0) * config.displayW ? 1 : 2;
+            if (f.axis == 1) drag_ += f.y - ny;
+            if (f.axis) {
+                f.x = nx;
+                f.y = ny;
+            }
+            continue;
+        }
         if (havePrimary_ && finger == primary_) Aim(nx, ny);
     }
 }
 
 void TouchGuns::OnFingerUp(uint64_t finger, double) {
+    for (const Finger& f : fingers_) {
+        if (f.id != finger || !f.menu) continue;
+        if (!f.moved) {
+            Press(kTrigger);
+            p1_.released |= kTrigger;
+        } else if (f.axis == 2 && std::fabs(f.x - f.x0) > .04f) {
+            swipe_ = f.x > f.x0 ? 1 : -1;
+        }
+    }
     fingers_.erase(std::remove_if(fingers_.begin(), fingers_.end(), [&](const Finger& f) { return f.id == finger; }), fingers_.end());
     if (havePrimary_ && finger == primary_) {
         havePrimary_ = false;
@@ -74,7 +104,7 @@ void TouchGuns::OnFingerUp(uint64_t finger, double) {
 void TouchGuns::Update(double t) {
     if (!havePrimary_ || fingers_.size() != 1) return;
     Finger& f = fingers_.front();
-    if (f.id != primary_ || f.moved || f.longFired) return;
+    if (f.id != primary_ || f.moved || f.longFired || f.menu) return;
     if (t - f.t0 >= config.longPressSeconds) {
         f.longFired = true;
         Press(kReload);

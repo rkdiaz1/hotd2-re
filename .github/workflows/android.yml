@@ -32,7 +32,8 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.31.1" "platforms;android-35" >/dev/null
       - name: Build APK
         run: gradle -p android assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/HOTD2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: hotd2re-android
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: HOTD2
+          path: android/app/build/outputs/apk/debug/HOTD2.apk
