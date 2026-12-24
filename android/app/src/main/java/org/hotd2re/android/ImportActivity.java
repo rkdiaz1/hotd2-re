@@ -76,6 +76,17 @@ public class ImportActivity extends Activity {
                       .append(" ").append(exit.getDescription()).append("\n\n");
             }
         }
+        File[] entries = new File(getExternalFilesDir(null), "game").listFiles();
+        if (entries != null) {
+            report.append("game/:");
+            for (File entry : entries) {
+                long[] total = new long[2];
+                measure(entry, total);
+                report.append(" ").append(entry.getName()).append("=").append(total[0]).append("/")
+                      .append(total[1] >> 20).append("MB");
+            }
+            report.append("\n\n");
+        }
         try (RandomAccessFile file = new RandomAccessFile(log, "r")) {
             byte[] tail = new byte[(int) Math.min(file.length(), 6000)];
             file.seek(file.length() - tail.length);
@@ -107,6 +118,16 @@ public class ImportActivity extends Activity {
         layout.addView(buttons);
         layout.addView(scroll);
         setContentView(layout);
+    }
+
+    private static void measure(File file, long[] total) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) measure(child, total);
+        } else {
+            total[0]++;
+            total[1] += file.length();
+        }
     }
 
     private void startGame() {

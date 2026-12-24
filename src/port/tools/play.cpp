@@ -776,7 +776,11 @@ int main(int argc, char** argv) {
 #ifdef __ANDROID__
     // Game data, settings and saves live in the app's external files directory.
     if (const char* root = SDL_GetAndroidExternalStoragePath(); root && chdir(root) == 0)
-        if (freopen("hotd2.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
+        if (freopen("hotd2.log", "w", stderr)) {
+            setvbuf(stderr, nullptr, _IOLBF, 0);
+            dup2(fileno(stderr), fileno(stdout));  // --trace prints the game's state changes to stdout
+            setvbuf(stdout, nullptr, _IOLBF, 0);
+        }
     if (const char* cache = SDL_GetAndroidCachePath()) setenv("TMPDIR", cache, 1);
     // SDL reports GPU failures through its own log (logcat); keep them in hotd2.log too.
     SDL_SetLogOutputFunction([](void*, int, SDL_LogPriority, const char* message) {
@@ -3703,6 +3707,10 @@ int main(int argc, char** argv) {
                 lastMode = h.gameMode;
                 lastSub = h.subState;
                 for (const auto& n : world.Notes()) printf("trace frame %d note: %s\n", world.Frame(), n.c_str());
+#ifdef __ANDROID__
+                if (world.Frame() % 600 == 0)
+                    printf("state frame %d: game mode %d sub-state %d\n", world.Frame(), h.gameMode, h.subState);
+#endif
             }
             if (static FILE* zlog = getenv("HOTD2_PLAY_ZLOG") ? fopen(getenv("HOTD2_PLAY_ZLOG"), "w") : nullptr; zlog) {
                 const auto& cm = world.Camera();
