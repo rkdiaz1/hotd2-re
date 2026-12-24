@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.os.Build;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -14,6 +15,8 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -29,39 +32,69 @@ import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /** Starts the game, or first imports the player's own game folder from a ZIP file. */
 public class ImportActivity extends Activity {
-    private static final int PICK_ZIP = 1;
+    private static final int PICK_ZIP = 1, PICK_FOLDER = 2;
+    private static final String[] REQUIRED = { "cam", "coli", "evt", "mot", "pol", "Sound", "tex" };
     private TextView status;
-    private Button pick;
+    private LinearLayout choices;
+    private int copied;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (new File(getExternalFilesDir(null), "game/Hod2.exe").isFile()) {
             File log = new File(getExternalFilesDir(null), "hotd2.log");
-            if (log.isFile()) showLastRun(log);
+            if (!missing().isEmpty()) showImport();
+            else if (log.isFile()) showLastRun(log);
             else startGame();
             return;
         }
+        showImport();
+    }
+
+    private String missing() {
+        StringBuilder names = new StringBuilder();
+        for (String name : REQUIRED) {
+            String[] children = new File(getExternalFilesDir(null), "game/" + name).list();
+            if (children == null || children.length == 0) names.append(" ").append(name);
+        }
+        return names.toString();
+    }
+
+    private void showImport() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
+        layout.setPadding(48, 48, 48, 48);
         status = new TextView(this);
-        status.setText("Escolha um ZIP com a pasta \"game\" (com Hod2.exe) da sua copia do jogo.");
         status.setGravity(Gravity.CENTER);
-        pick = new Button(this);
-        pick.setText("Escolher ZIP");
-        pick.setOnClickListener(v -> startActivityForResult(
+        boolean imported = new File(getExternalFilesDir(null), "game/Hod2.exe").isFile();
+        status.setText(imported && !missing().isEmpty()
+            ? "Importacao incompleta. Faltam as pastas:" + missing()
+            : "Escolha a pasta \"game\" (com Hod2.exe) da sua copia do jogo, ou um ZIP dela.");
+        choices = new LinearLayout(this);
+        choices.setGravity(Gravity.CENTER);
+        choices.addView(button("Escolher pasta", () ->
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER)));
+        choices.addView(button("Escolher ZIP", () -> startActivityForResult(
             new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip"),
-            PICK_ZIP));
+            PICK_ZIP)));
         layout.addView(status);
-        layout.addView(pick, new LinearLayout.LayoutParams(-2, -2));
+        layout.addView(choices, new LinearLayout.LayoutParams(-2, -2));
         setContentView(layout);
+    }
+
+    private Button button(String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setOnClickListener(v -> action.run());
+        return button;
     }
 
     /** Test builds: after a run, show what it logged so a failure can be reported from the phone. */
@@ -107,6 +140,7 @@ public class ImportActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.addView(play);
         buttons.addView(copyLog);
+        buttons.addView(button("Importar de novo", this::showImport));
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextIsSelectable(true);
@@ -185,14 +219,17 @@ public class ImportActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
-        if (request != PICK_ZIP || result != RESULT_OK || data == null) return;
-        pick.setEnabled(false);
+        if ((request != PICK_ZIP && request != PICK_FOLDER) || result != RESULT_OK || data == null) return;
+        choices.setVisibility(android.view.View.GONE);
         status.setText("Importando... mantenha o app aberto.");
         Uri uri = data.getData();
+        copied = 0;
         new Thread(() -> {
             String error = null;
             try {
-                extract(uri);
+                if (request == PICK_ZIP) extract(uri);
+                else importFolder(uri);
+                if (!missing().isEmpty()) error = "faltam as pastas:" + missing();
             } catch (Exception e) {
                 error = e.getMessage();
             }
@@ -202,10 +239,78 @@ public class ImportActivity extends Activity {
                     startGame();
                 } else {
                     status.setText("Falha: " + message);
-                    pick.setEnabled(true);
+                    choices.setVisibility(android.view.View.VISIBLE);
                 }
             });
         }).start();
+    }
+
+    /** One entry of a folder picked with the system's folder picker. */
+    private static final class Node {
+        String id, name;
+        boolean folder;
+    }
+
+    private List<Node> children(Uri tree, String parentId) throws IOException {
+        List<Node> nodes = new ArrayList<>();
+        try (Cursor cursor = getContentResolver().query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId),
+                new String[] { Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE },
+                null, null, null)) {
+            if (cursor == null) throw new IOException("nao foi possivel ler a pasta");
+            while (cursor.moveToNext()) {
+                Node node = new Node();
+                node.id = cursor.getString(0);
+                node.name = cursor.getString(1);
+                node.folder = Document.MIME_TYPE_DIR.equals(cursor.getString(2));
+                nodes.add(node);
+            }
+        }
+        return nodes;
+    }
+
+    /** Finds the folder holding Hod2.exe: the picked one, or a "game" folder up to two levels below it. */
+    private String findGame(Uri tree, String id, int depth) throws IOException {
+        List<Node> nodes = children(tree, id);
+        for (Node node : nodes)
+            if (!node.folder && node.name.equalsIgnoreCase("Hod2.exe")) return id;
+        for (Node node : nodes) {
+            if (depth < 2 && node.folder && node.name.equalsIgnoreCase("game")) {
+                String found = findGame(tree, node.id, depth + 1);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void importFolder(Uri tree) throws IOException {
+        String id = findGame(tree, DocumentsContract.getTreeDocumentId(tree), 0);
+        if (id == null) throw new IOException("Hod2.exe nao encontrado nessa pasta");
+        File target = new File(getExternalFilesDir(null), "game");
+        copyFolder(tree, id, target, true);
+    }
+
+    private void copyFolder(Uri tree, String id, File target, boolean top) throws IOException {
+        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("nao foi possivel criar " + target.getName());
+        Node marker = null;
+        for (Node node : children(tree, id)) {
+            if (node.name.contains("/") || node.name.equals("..") || node.name.equals(".")) continue;
+            if (top && !node.folder && node.name.equalsIgnoreCase("Hod2.exe")) marker = node;
+            else if (node.folder) copyFolder(tree, node.id, new File(target, node.name), false);
+            else copyDocument(tree, node.id, new File(target, node.name));
+        }
+        // Hod2.exe marks an import, so it is copied last and under its expected name.
+        if (marker != null) copyDocument(tree, marker.id, new File(target, "Hod2.exe"));
+    }
+
+    private void copyDocument(Uri tree, String id, File target) throws IOException {
+        try (InputStream in = getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))) {
+            copy(in, target);
+        }
+        if (++copied % 50 == 0) {
+            final int count = copied;
+            runOnUiThread(() -> status.setText("Importando... " + count + " arquivos"));
+        }
     }
 
     /** Extracts only what is under a "game" folder, wherever that folder sits inside the ZIP. */
