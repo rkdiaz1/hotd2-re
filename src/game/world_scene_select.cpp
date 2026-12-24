@@ -303,7 +303,10 @@ void SceneSelectMenuConfirm(World::Impl& w) {
         w.cfg.credits = credits;
     }
     w.front.gameType = 3;
-    if (w.modes) w.modes->a2bbc = 0;
+    if (w.modes) {
+        w.modes->a2bbc = 0;
+        w.modes->bossJoinedPlayers = 0;  // a new attempt: without this a second visit refuses the join
+    }
     w.front.cheatFlag = 0;
     w.front.sceneSelect = true;
     w.Sound(0x121A9);
