@@ -326,6 +326,7 @@ const std::vector<int>& DisplayMenu::Rows(Page p, bool naomi, bool typing) {
             rows[kDevices].insert(rows[kDevices].begin(), kTouchButtons);
             rows[kDisplay].insert(rows[kDisplay].begin(), kStatistics);  // shows just the frame rate
             rows[kGameplay].insert(rows[kGameplay].end() - 2, kAutoReload);  // above Reset Gameplay
+            rows[kGameplay].insert(rows[kGameplay].end() - 2, kBigHead);
         }
         return true;
     }();
@@ -522,7 +523,8 @@ const char* DisplayMenu::Label(int r) {
                                                  "Feedback",
                                                  "Graphics Mode",
                                                  "Screen Buttons",
-                                                 "Auto Reload"};
+                                                 "Auto Reload",
+                                                 "Big Heads"};
     return r >= 0 && r < kRowCount ? names[r] : "";
 }
 void DisplayMenu::ApplyPreset(DisplaySettings& d, int p, const port::GraphicsCapabilities* caps) {
@@ -659,6 +661,8 @@ std::string DisplayMenu::ValueText(const DisplaySettings& d, int r) {
             return OnOff(d.showCrosshairs);
         case kAutoReload:
             return OnOff(d.autoReload);
+        case kBigHead:
+            return OnOff(d.bigHead);
         case kBloom:
             return Strength(g.bloom);
         case kBrightness:
@@ -846,6 +850,9 @@ void DisplayMenu::Step(DisplaySettings& d, int r, int delta) {
             break;
         case kAutoReload:
             if (delta % 2) d.autoReload = !d.autoReload;
+            break;
+        case kBigHead:
+            if (delta % 2) d.bigHead = !d.bigHead;
             break;
         case kBloom:
             g.bloom = Wrap(std::max(g.bloom, g.crtGlow) + delta, 4);
@@ -1124,9 +1131,10 @@ bool DisplayMenu::Update(const MenuInput& in, DisplaySettings& d, std::vector<ui
                     const bool nightShift = d.nightShift, crosshairs = d.showCrosshairs;
                     const auto blood = d.bloodColor;
                     const auto naomiBlood = d.naomiBloodColor;
-                    const bool autoReload = d.autoReload;
+                    const bool autoReload = d.autoReload, bigHead = d.bigHead;
                     d = DisplaySettings{};
                     d.autoReload = autoReload;
+                    d.bigHead = bigHead;
                     if (kBig) d.viewport = 4;  // fills the screen
                     d.nightShift = nightShift;
                     d.bloodColor = blood;

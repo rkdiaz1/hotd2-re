@@ -2276,6 +2276,7 @@ void SpawnActor31(World::Impl& w, Task& t, const SpawnRecord& r) {
     w.EnemyInitPose(a);  // Anim_InitEnemy 0x00410440 (+ actor slot)
     a.anim.drawFlags |= 4;
     a.anim.rotOrder = 1;
+    a.portHumanHead = true;
     a.nodeFn = Actor31Node;          // +0x12EC = 0x00449F90
     a.postRootFn = Actor31PostRoot;  // +0x12F0 = 0x00449D40
     a.anim.counter[0] = a.actorSlot % 10;

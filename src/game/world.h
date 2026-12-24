@@ -561,6 +561,7 @@ public:
     TypingRulesOptions PortTypingOptions() const;
     // Phones: reload an empty magazine by itself; skip the running cutscene (a long press).
     void SetPortAutoReload(bool on);
+    void SetPortBigHead(bool on);
     bool PortCutsceneSkippable() const;
     void PortSkipCutscene();
     void SetPortHordeLeaderboard(const std::vector<HordeLeaderboardEntry>& entries);

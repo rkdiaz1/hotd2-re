@@ -48,6 +48,7 @@ struct DisplaySettings {
     int monitor = 0;    // 0 current display, otherwise one-based enumerated monitor; missing displays fall back safely
     bool statistics = false;
     bool autoReload = false;  // phones: reload by itself when the magazine is empty
+    bool bigHead = false;     // phones: bigger heads on people and zombies
     bool nightShift = true;
     int menuOpacity = 65;  // 25..100 percent strength of menu backgrounds; text remains fully readable
     bool showCrosshairs = true;  // local gameplay sights for both players; menu/calibration pointers stay visible
@@ -240,6 +241,7 @@ class DisplayMenu {
         kGraphicsMode,
         kTouchButtons,
         kAutoReload,
+        kBigHead,
         kRowCount
     };
 

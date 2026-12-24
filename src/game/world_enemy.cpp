@@ -101,6 +101,18 @@ void BigHeadNode(World::Impl& w, EnemyTask& e, int idx, const Mat4& m) {
 
 }  // namespace
 
+// Port option: every person and zombie with a bigger head. 1.6 is below the original item's 2, so it sits on the
+// shoulders without swallowing them. An item that already enlarges the head is left alone.
+float World::Impl::BigHeadScale(const EnemyTask& e) {
+    if (!portBigHead) return 1.0f;
+    const int k = e.anim.kind;
+    const bool person = e.civilian || e.bodyOf >= 0 || (k >= 0x20 && k < 0x40 && k != 0x38);
+    if (!person && !e.portHumanHead) return 1.0f;
+    if (TypingOriginalSharedFlags(*this) & 2) return 1.0f;
+    if (runner && runner->cfg.gameType == 1 && (ItemFlag(*this, 0) || (person && ItemFlag(*this, 4)))) return 1.0f;
+    return 1.6f;
+}
+
 // =====================================================================================================================
 // Task entry
 // =====================================================================================================================
@@ -131,6 +143,7 @@ void World::Impl::EnemyCreate(EnemyTask& e) {
     e.hp = e.hpMax;
     e.variant = e.record.ParamS8(1);
     EnemyInitPose(e);  // Anim_InitEnemy 0x00410440 (+ actor slot)
+    e.portHumanHead = true;
     e.anim.drawFlags |= 4;
     e.anim.rotOrder = 1;
     e.enemyPost = true;  // +0x12F0 = 0x00454900
@@ -1789,6 +1802,11 @@ void World::Impl::AnimDraw(EnemyTask& e) {
     }
     if (e.parts) DrawParts(e);  // anim +0x1170 / +0x1174
     RandomizerCharacterDraw(*this, e, firstCharacterDraw);
+    const float head = BigHeadScale(e);
+    if (head != 1.0f)  // only what is drawn: children and the skin stay on the unscaled skeleton
+        for (size_t i = firstCharacterDraw; i < draws.size(); ++i)
+            if (draws[i].node == 2 && !draws[i].skinCount)
+                mx::Scale(draws[i].world, head, head, e.anim.kind == 0xE ? 1.0f : head);
 }
 
 // 0x004114C0 (+ node transform 0x00411700)

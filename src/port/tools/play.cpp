@@ -4531,6 +4531,7 @@ int main(int argc, char** argv) {
                                !menu.IsOpen() && !optionsPage.IsOpen() && !usernamePrompt.IsOpen() && !modelGallery.IsOpen();
             const bool cutscene = !page && world.PortCutsceneSkippable();
             world.SetPortAutoReload(volumes.display.autoReload);
+            world.SetPortBigHead(volumes.display.bigHead);
             plat.SetTouchState(page, match, !volumes.display.autoReload, cutscene);
             if (plat.TakeTouchLongPress() && cutscene) world.PortSkipCutscene();
         }

@@ -78,7 +78,7 @@ inline std::string PhoneText(const std::string& s) {
         {"Saturation", "Saturação"}, {"Username", "Nome do jogador"}, {"Difficulty", "Dificuldade"},
         {"Starting Lives", "Vidas iniciais"}, {"Starting Life", "Vidas iniciais"}, {"Continue Credits", "Continues"},
         {"Continues", "Continues"}, {"Player 1 Sight", "Mira"}, {"Crosshair Style", "Estilo da mira"},
-        {"Gameplay Crosshairs", "Mostrar mira"}, {"Blood Color", "Cor do sangue"}, {"Auto Reload", "Recarga automática"},
+        {"Gameplay Crosshairs", "Mostrar mira"}, {"Blood Color", "Cor do sangue"}, {"Auto Reload", "Recarga automática"}, {"Big Heads", "Cabeção"},
         {"Reset Gameplay", "Restaurar jogo"}, {"Reset Game Settings", "Restaurar jogo"}, {"Master Volume", "Volume geral"},
         {"Music Volume", "Música"}, {"Gun Shots Volume", "Tiros"}, {"Effects + Dialogue", "Efeitos e vozes"},
         {"Attraction Volume", "Som do menu"}, {"Controllers", "Controles físicos"}, {"Scanlines", "Linhas de varredura"},

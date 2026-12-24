@@ -208,6 +208,7 @@ struct EnemyTask : ActorTask {
     void* held139C = nullptr;   // +0x139C behaviour 37: the carried object (world_st1b_held.cpp)
     LockOnTarget* lock = nullptr;  // what the lock-on table / shooting camera read (pos, body point, target, slot)
     bool civilian = false;     // CivTask (actor type 0x10): civilian node / post-root callbacks
+    bool portHumanHead = false;  // skeleton node 2 is a person's or zombie's head (Big Head mode)
     bool enemyPost = false;    // +0x12F0 = 0x00454900 (set only by Enemy_Create 0x00452DA0; 0x00410440's default is the
                                // no-op 0x00420810)
     uint32_t nodeCb = 0;       // node callback +0x12EC when not the type default (0x00411050 plain, 0x0049D980 ...)
@@ -628,6 +629,8 @@ struct World::Impl : public EventHost, public CrtRand::Observer {
     void PlayerMain(Task& t);                // Player_Task 0x00413E90
     void PlayerTrigger(Task& t);             // 0x00414940
     bool portAutoReload = false;             // phones (World::SetPortAutoReload)
+    bool portBigHead = false;                // phones (World::SetPortBigHead)
+    float BigHeadScale(const EnemyTask& e);  // 1: the head stays as it is
     int autoReloadWait[2] = {};
     bool AutoReloadDue(int p);               // once per trigger frame, from either trigger task
     void PlayerReload(int p);                // 0x00414B30

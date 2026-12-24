@@ -1255,7 +1255,10 @@ void World::Impl::TaskHit(Task&) {
                     EnemyNode* n = a->Node(d.index);
                     if (n && n->model != 0) {
                         if (!(n->flags & 0x10)) {
-                            if (n->radius != 0.0f && ShotHitsSphere(P.ray, n->hit, n->radius))
+                            float radius = n->radius;
+                            if (portBigHead && d.index == 2)  // the hit sphere grows with the drawn head
+                                if (const auto* body = dynamic_cast<const EnemyTask*>(a)) radius *= BigHeadScale(*body);
+                            if (radius != 0.0f && ShotHitsSphere(P.ray, n->hit, radius))
                                 entries.push_back({ HitSortKey(n->hit[2]), a, d.index, n->flags });
                         } else if (n->mesh != -1) {  // 0x004048A0 (world_st2c_enemy.cpp)
                             LevelShotHit h;
@@ -2031,6 +2034,7 @@ const EventRunner& World::Events() const { return *impl_->runner; }
 PrototypeStatus World::InspectPrototype() const { return PrototypeInspect(*impl_); }
 
 void World::SetPortAutoReload(bool on) { impl_->portAutoReload = on; }
+void World::SetPortBigHead(bool on) { impl_->portBigHead = on; }
 bool World::PortCutsceneSkippable() const {
     return impl_->gameMode == 6 && impl_->runner && impl_->runner->skippable && !impl_->runner->skipping;
 }

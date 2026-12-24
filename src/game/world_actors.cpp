@@ -1184,6 +1184,7 @@ bool World::Impl::SpawnScripted(Task& t, SpawnTask& s) {
         d->anim.rotOrder = 5;
         d->anim.counter[0] = Rand(0x00448F5D);
         d->nodeCb = 0x00449530;
+        d->portHumanHead = true;
         for (int n : { 5, 8, 12, 15 }) {  // hands / feet: drawn by their parents' node callback instead
             d->anim.nodes[n].model = 0;
             d->anim.nodes[n].radius = 0;

@@ -608,6 +608,7 @@ void SpawnActor21(World::Impl& w, Task& t, const SpawnRecord& r) {
     d->anim.drawFlags &= ~2u;
     d->anim.counter[0] = w.Rand(0x00451768) % 10;
     d->nodeCb = 0x00411050;  // 0x00452090: the node model (game type 0)
+    d->portHumanHead = true;
     d->radius = F32(w.exe, 0x004C4D28 + static_cast<uint32_t>(d->anim.kind) * 4);
     if (w.runner->cfg.gameType == 1 && ItemFlag(w, 0)) {  // item 0x15 (0x009C88A8 == 1): head radius x 2, head drawn x 2
         d->anim.nodes[2].radius = d->anim.nodes[2].radius + d->anim.nodes[2].radius;
